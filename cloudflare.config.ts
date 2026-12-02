@@ -12,8 +12,8 @@ export default {
     entrypoint,
     env: {
       DB: bindings.d1({
-        id: '98130500-b60e-4a4a-8f35-f06904d2255b',
-        name: 'yuurei-auth-db',
+        id: '1ae26301-fb49-478f-b088-55b8b9d72aa7',
+        name: 'yuurei-db',
       }),
 
       APP_NAME: bindings.secret(),

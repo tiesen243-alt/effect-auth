@@ -6,8 +6,8 @@
   "type": "module",
   "scripts": {
     "build": "cf build",
-    "db:generate": "drizzle-kit generate",
-    "db:migrate": "cf d1 migrations apply 98130500-b60e-4a4a-8f35-f06904d2255b --dir 'drizzle' --pattern 'drizzle/*/migration.sql'",
+    "db:generate": "drizzle-kit generate --config src/infrastructure/persistence/drizzle/drizzle.config.ts",
+    "db:migrate": "cf d1 migrations apply 1ae26301-fb49-478f-b088-55b8b9d72aa7 --dir 'src/infrastructure/persistence/drizzle/migrations' --pattern 'src/infrastructure/persistence/drizzle/migrations/*/migration.sql'",
     "deploy": "cf deploy",
     "dev": "cf dev",
     "prepare": "vp config",
