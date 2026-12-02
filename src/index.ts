@@ -10,6 +10,7 @@ import * as HttpServer from 'effect/http/HttpServer'
 import * as Layer from 'effect/Layer'
 
 import { LoginUseCase } from '@/application/use-cases/login.use-case'
+import { RefreshUseCase } from '@/application/use-cases/refresh.use-case'
 import { RegisterUseCase } from '@/application/use-cases/register.use-case'
 import { VerifyEmailUseCase } from '@/application/use-cases/verify-email.use-case'
 import { WhoamiUseCase } from '@/application/use-cases/whoami.use-case'
@@ -39,6 +40,7 @@ const apiRoute = HttpApiBuilder.layer(Api, {
     RegisterUseCase.layer,
     VerifyEmailUseCase.layer,
     WhoamiUseCase.layer,
+    RefreshUseCase.layer,
     AuthMiddleware.layer,
   ]),
   Layer.provide(Infrastructure.create('drizzle'))
@@ -60,7 +62,7 @@ const docsRoute = HttpApiScalar.layer(
 
 const routes = Layer.provide(Layer.merge(apiRoute, docsRoute), [
   HttpRouter.cors({
-    allowedOrigins: ['*'],
+    allowedOrigins: env.CORS_ORIGIN.split(','),
     allowedHeaders: [
       'authorization',
       'b3',
@@ -69,6 +71,7 @@ const routes = Layer.provide(Layer.merge(apiRoute, docsRoute), [
       'x-requested-with',
     ],
     allowedMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    credentials: true,
   }),
   HttpServer.layerServices,
 

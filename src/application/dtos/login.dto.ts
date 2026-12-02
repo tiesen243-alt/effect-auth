@@ -7,7 +7,7 @@ export class LoginDto extends ApiResponse<LoginDto>()(
   {
     message: 'Login successful',
     data: Schema.Struct({
-      accessToken: Schema.Redacted(Schema.String),
+      accessToken: Schema.String,
       refreshToken: Schema.String,
       expiresAt: Schema.Date,
     }),

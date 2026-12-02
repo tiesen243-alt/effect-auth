@@ -1,4 +1,6 @@
 import type { Signature } from 'effect/crypto/Signature'
+import type { HttpServerResponse } from 'effect/http/HttpServerResponse'
+import type { unhandled } from 'effect/Types'
 
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
@@ -11,6 +13,7 @@ import type { UserId, UserRole } from '@/domain/user.entity'
 
 import { AuthService } from '@/application/ports/auth.service'
 import { Unauthorized } from '@/domain/auth.error'
+import { ACCESS_TOKEN_COOKIE } from '@/shared/contants'
 
 export class CurrentUser extends Context.Service<
   CurrentUser,
@@ -20,26 +23,16 @@ export class CurrentUser extends Context.Service<
 export class AuthMiddleware extends HttpApiMiddleware.Service<
   AuthMiddleware,
   {
-    // Middleware can provide services to other middleware and endpoints, which is
-    // useful for things like authentication, where you want to inject the current
-    // user into the context for other endpoints to consume.
     provides: CurrentUser
-
-    // If your middleware requires dependencies from other middleware, you can
-    // specify those as well.
     requires: Signature
   }
 >()('presentation/middlewares/AuthMiddleware', {
-  // This middleware requires clients to also provide an implementation, to
-  // inject a api key
   requiredForClient: true,
+  security: {
+    bearer: HttpApiSecurity.bearer,
+    token: HttpApiSecurity.apiKey({ key: ACCESS_TOKEN_COOKIE, in: 'cookie' }),
+  },
 
-  // Middleware can optionally define security schemes, which are used to
-  // generate OpenAPI docs and decode credientials from incoming requests for
-  // you.
-  security: { bearer: HttpApiSecurity.bearer },
-
-  // Middlware can specify errors that it may raise
   error: Unauthorized,
 }) {
   public static readonly layer = Layer.effect(
@@ -47,13 +40,19 @@ export class AuthMiddleware extends HttpApiMiddleware.Service<
     Effect.gen(function* () {
       const authService = yield* AuthService
 
-      return AuthMiddleware.of({
-        bearer: Effect.fn(function* (httpEffect, { credential }) {
-          const token = Redacted.value(credential)
-          const claims = yield* authService.verifyAccessToken(token)
+      const handler = Effect.fn(function* (
+        httpEffect: Effect.Effect<HttpServerResponse, unhandled, CurrentUser>,
+        { credential }: { credential: Redacted.Redacted }
+      ) {
+        const token = Redacted.value(credential)
+        const claims = yield* authService.verifyAccessToken(token)
 
-          return yield* Effect.provideService(httpEffect, CurrentUser, claims)
-        }),
+        return yield* Effect.provideService(httpEffect, CurrentUser, claims)
+      })
+
+      return AuthMiddleware.of({
+        bearer: handler,
+        token: handler,
       })
     })
   )

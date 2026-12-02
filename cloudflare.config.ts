@@ -17,6 +17,7 @@ export default {
       }),
 
       APP_NAME: bindings.secret(),
+      CORS_ORIGIN: bindings.secret(),
       PRIVATE_KEY_PEM: bindings.secret(),
       PUBLIC_KEY_PEM: bindings.secret(),
     },

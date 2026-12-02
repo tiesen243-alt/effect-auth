@@ -46,7 +46,7 @@ export const authService = Layer.effect(
           },
           privateKey,
           { typ: 'JWT' }
-        ).pipe(Effect.orDie)
+        ).pipe(Effect.map(Redacted.value), Effect.orDie)
       }),
 
       verifyAccessToken: Effect.fn(function* (token) {

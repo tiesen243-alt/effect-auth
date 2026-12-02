@@ -2,7 +2,6 @@ import type { Digest } from 'effect/crypto/Digest'
 import type { SecureRandom } from 'effect/crypto/SecureRandom'
 import type { Signature } from 'effect/crypto/Signature'
 import type { Effect } from 'effect/Effect'
-import type { Redacted } from 'effect/Redacted'
 
 import * as Context from 'effect/Context'
 
@@ -16,7 +15,7 @@ export class AuthService extends Context.Service<
     readonly createAccessToken: (input: {
       userId: UserId
       userRole: UserRole
-    }) => Effect<Redacted, never, Signature>
+    }) => Effect<string, never, Signature>
 
     readonly verifyAccessToken: (
       token: string

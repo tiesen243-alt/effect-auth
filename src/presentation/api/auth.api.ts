@@ -2,6 +2,7 @@ import * as HttpApiEndpoint from 'effect/http-api/HttpApiEndpoint'
 import * as HttpApiGroup from 'effect/http-api/HttpApiGroup'
 
 import { LoginDto } from '@/application/dtos/login.dto'
+import { RefreshDto } from '@/application/dtos/refresh.dto'
 import { RegisterDto } from '@/application/dtos/register.dto'
 import { VerifyEmailDto } from '@/application/dtos/verify-email.dto'
 import { WhoamiDto } from '@/application/dtos/whoami.dto'
@@ -23,7 +24,12 @@ export class AuthApi extends HttpApiGroup.make('auth')
 
   .add(HttpApiEndpoint.post('logout', '/logout'))
 
-  .add(HttpApiEndpoint.post('refresh', '/refresh'))
+  .add(
+    HttpApiEndpoint.post('refresh', '/refresh', {
+      success: RefreshDto,
+      error: [Unauthorized],
+    })
+  )
 
   .add(
     HttpApiEndpoint.post('register', '/register', {
