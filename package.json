@@ -20,7 +20,6 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.0.0-rc.0",
-    "@effect/platform-bun": "^4.2.0",
     "@effect/vitest": "^4.2.0",
     "@types/bun": "^1.4.5",
     "cf": "^1.0.0-rc.7",

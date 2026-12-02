@@ -6,6 +6,7 @@ import { ApiResponse, Email, Password } from '@/shared/schema'
 export class RegisterDto extends ApiResponse<RegisterDto>()(
   'application/dto/RegisterDto',
   {
+    message: 'Registration successful',
     data: Schema.Struct({ userId: UserId }),
   }
 ) {}

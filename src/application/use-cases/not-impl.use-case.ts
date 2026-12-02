@@ -11,10 +11,7 @@ export class NotImplUseCase extends Context.Service<
   make: Effect.gen(function* () {
     return {
       execute: Effect.fn(function* () {
-        return {
-          status: 200,
-          message: 'Not Implement',
-        }
+        return { status: 200, message: 'Not Implement' }
       }),
     }
   }),

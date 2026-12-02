@@ -5,6 +5,7 @@ import { ApiResponse, Email, Password } from '@/shared/schema'
 export class LoginDto extends ApiResponse<LoginDto>()(
   'application/dto/LoginDto',
   {
+    message: 'Login successful',
     data: Schema.Struct({
       accessToken: Schema.Redacted(Schema.String),
       refreshToken: Schema.String,

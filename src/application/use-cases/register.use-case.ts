@@ -1,6 +1,5 @@
 import * as Context from 'effect/Context'
 import * as Digest from 'effect/crypto/Digest'
-import * as Password from 'effect/crypto/Password'
 import * as SecureRandom from 'effect/crypto/SecureRandom'
 import * as Effect from 'effect/Effect'
 import * as Base64Url from 'effect/encoding/Base64Url'
@@ -9,6 +8,7 @@ import * as Layer from 'effect/Layer'
 import type { RegisterDto } from '@/application/dtos/register.dto'
 
 import { AccountRepository } from '@/application/ports/account.repository'
+import { PasswordService } from '@/application/ports/password.service'
 import { UserRepository } from '@/application/ports/user.repository'
 import { VerificationRepository } from '@/application/ports/verification.repository'
 import { Account } from '@/domain/account.entity'
@@ -30,7 +30,7 @@ export class RegisterUseCase extends Context.Service<
     const userRepository = yield* UserRepository
     const verificationRepository = yield* VerificationRepository
 
-    const password = yield* Password.Password
+    const passwordService = yield* PasswordService
     const secureRandom = yield* SecureRandom.SecureRandom
     const digest = yield* Digest.Digest
 
@@ -51,10 +51,7 @@ export class RegisterUseCase extends Context.Service<
           verifiedAt: null,
         })
 
-        const hashedPassword = yield* password
-          .hash(input.password)
-          .pipe(Effect.orDie)
-
+        const hashedPassword = yield* passwordService.hash(input.password)
         const newAccount = yield* Account.create({
           provider: 'credentials',
           providerId: newUser.id,

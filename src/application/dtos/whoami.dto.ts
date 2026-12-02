@@ -6,6 +6,7 @@ import { ApiResponse } from '@/shared/schema'
 export class WhoamiDto extends ApiResponse<WhoamiDto>()(
   'application/dto/WhoamiDto',
   {
+    message: 'User retrieved successfully',
     data: User,
   }
 ) {}

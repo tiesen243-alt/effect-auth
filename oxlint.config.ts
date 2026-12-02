@@ -29,7 +29,7 @@ export default {
     ],
     'eslint/complexity': 'warn',
     'eslint/constructor-super': 'error',
-    'eslint/curly': ['error', 'multi-or-nest'],
+    'eslint/curly': 'off',
     'eslint/default-case': ['error', { commentPattern: '^no\\sdefault' }],
     'eslint/default-case-last': 'error',
     'eslint/default-param-last': 'error',

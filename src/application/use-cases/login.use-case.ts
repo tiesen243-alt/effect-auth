@@ -3,7 +3,6 @@ import type { SecureRandom } from 'effect/crypto/SecureRandom'
 import type { Signature } from 'effect/crypto/Signature'
 
 import * as Context from 'effect/Context'
-import * as Password from 'effect/crypto/Password'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 
@@ -11,6 +10,7 @@ import type { LoginDto } from '@/application/dtos/login.dto'
 
 import { AccountRepository } from '@/application/ports/account.repository'
 import { AuthService } from '@/application/ports/auth.service'
+import { PasswordService } from '@/application/ports/password.service'
 import { Unauthorized } from '@/domain/auth.error'
 
 export class LoginUseCase extends Context.Service<
@@ -29,8 +29,7 @@ export class LoginUseCase extends Context.Service<
     const accountRepository = yield* AccountRepository
 
     const authService = yield* AuthService
-
-    const password = yield* Password.Password
+    const passwordService = yield* PasswordService
 
     return {
       execute: Effect.fn(function* (input) {
@@ -38,13 +37,25 @@ export class LoginUseCase extends Context.Service<
           provider: 'credentials',
           email: input.email,
         })
-        if (!result || result.password === null)
-          return yield* Effect.fail(new Unauthorized())
 
-        const isValid = yield* password
-          .verify(input.password, result.password)
-          .pipe(Effect.mapError(() => new Unauthorized()))
-        if (!isValid) return yield* Effect.fail(new Unauthorized())
+        if (
+          !result ||
+          result.password === null ||
+          result.user.verifiedAt === null ||
+          result.user.status !== 'active'
+        )
+          return yield* Effect.fail(
+            new Unauthorized({ message: 'Invalid credentials' })
+          )
+
+        const isValid = yield* passwordService.verify(
+          input.password,
+          result.password
+        )
+        if (!isValid)
+          return yield* Effect.fail(
+            new Unauthorized({ message: 'Invalid credentials' })
+          )
 
         const { refreshToken, expiresAt } =
           yield* authService.createRefreshToken(result.user.id)

@@ -1,7 +1,5 @@
 import { env } from 'cloudflare:workers'
 import * as Digest from 'effect/crypto/Digest'
-import * as Kdf from 'effect/crypto/Kdf'
-import * as Password from 'effect/crypto/Password'
 import * as SecureRandom from 'effect/crypto/SecureRandom'
 import * as Signature from 'effect/crypto/Signature'
 import * as HttpApiBuilder from 'effect/http-api/HttpApiBuilder'
@@ -43,11 +41,7 @@ const apiRoute = HttpApiBuilder.layer(Api, {
     WhoamiUseCase.layer,
     AuthMiddleware.layer,
   ]),
-  Layer.provide(Infrastructure.create('drizzle')),
-  Layer.provide([
-    Password.layer({ algorithm: Kdf.pbkdf2Sha256 }),
-    Signature.layerWebCrypto,
-  ])
+  Layer.provide(Infrastructure.create('drizzle'))
 )
 
 const docsRoute = HttpApiScalar.layer(
@@ -78,14 +72,11 @@ const routes = Layer.provide(Layer.merge(apiRoute, docsRoute), [
   }),
   HttpServer.layerServices,
 
-  SecureRandom.layerWebCrypto,
+  Signature.layerWebCrypto,
   Digest.layerWebCrypto,
-  Kdf.layerWebCrypto,
-])
+]).pipe(Layer.provide(SecureRandom.layerWebCrypto))
 
-const { handler } = HttpRouter.toWebHandler(routes, {
-  disableLogger: import.meta.env.PROD,
-})
+const { handler } = HttpRouter.toWebHandler(routes)
 
 export default {
   fetch: (req) => handler(req, {} as never),

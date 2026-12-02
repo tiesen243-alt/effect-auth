@@ -2,13 +2,12 @@ import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 
 import { UserId } from '@/domain/user.entity'
-import { Password } from '@/shared/schema'
 
 export class Account extends Schema.TaggedClass<Account>()('domain/Account', {
   provider: Schema.String,
   providerId: Schema.String,
   userId: UserId,
-  password: Schema.NullOr(Password),
+  password: Schema.NullOr(Schema.String),
   updatedAt: Schema.Date,
 }) {
   public static create = Effect.fn(function* (

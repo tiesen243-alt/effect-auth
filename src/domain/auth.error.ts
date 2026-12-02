@@ -8,18 +8,18 @@ export class InvalidVerificationToken extends ApiResponse<InvalidVerificationTok
   }
 ) {}
 
-export class UserAlreadyExits extends ApiResponse<UserAlreadyExits>()(
-  'domain/UserAlreadyExit',
-  {
-    status: 409,
-    message: 'A user with this username or email already exists',
-  }
-) {}
-
 export class Unauthorized extends ApiResponse<Unauthorized>()(
   'domain/Unauthorized',
   {
     status: 401,
     message: 'Unauthorized',
+  }
+) {}
+
+export class UserAlreadyExits extends ApiResponse<UserAlreadyExits>()(
+  'domain/UserAlreadyExit',
+  {
+    status: 409,
+    message: 'A user with this username or email already exists',
   }
 ) {}
