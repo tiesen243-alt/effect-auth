@@ -1,0 +1,131 @@
+import { env } from 'cloudflare:workers'
+import * as DateTime from 'effect/DateTime'
+import * as Effect from 'effect/Effect'
+import * as Jwk from 'effect/jose/Jwk'
+import * as Jwt from 'effect/jose/Jwt'
+import * as Layer from 'effect/Layer'
+import * as Redacted from 'effect/Redacted'
+
+import type { SessionId } from '@/domain/session.entity'
+
+import { AuthService } from '@/application/ports/auth.service'
+import { SessionRepository } from '@/application/ports/session.repository'
+import { Unauthorized } from '@/domain/auth.error'
+import { Session } from '@/domain/session.entity'
+import { AccessTokenClaims } from '@/domain/types'
+import {
+  constantTimeEqual,
+  generateSecureString,
+  hashSecret,
+} from '@/shared/crypto'
+
+export const authService = Layer.effect(
+  AuthService,
+  Effect.gen(function* () {
+    const sessionRepository = yield* SessionRepository
+
+    const privateKey = yield* Jwk.importPkcs8(
+      Redacted.make(env.PRIVATE_KEY_PEM),
+      'EdDSA'
+    )
+
+    const publicKey = yield* Jwk.importSpki(env.PUBLIC_KEY_PEM, 'EdDSA')
+
+    return AuthService.of({
+      createAccessToken: Effect.fn(function* ({ userId, userRole }) {
+        const now = Math.floor(Date.now() / 1000)
+
+        return yield* Jwt.sign(
+          AccessTokenClaims,
+          {
+            sub: userId,
+            role: userRole,
+            iss: env.APP_NAME,
+            iat: now,
+            exp: now + 15 * 60,
+          },
+          privateKey,
+          { typ: 'JWT' }
+        ).pipe(Effect.orDie)
+      }),
+
+      verifyAccessToken: Effect.fn(function* (token) {
+        if (token.length > 8192) return yield* Effect.fail(new Unauthorized())
+        const { claims } = yield* Jwt.verify(
+          AccessTokenClaims,
+          token,
+          publicKey,
+          { typ: 'JWT' }
+        ).pipe(Effect.mapError(() => new Unauthorized()))
+
+        const now = Math.floor(Date.now() / 1000)
+
+        if (
+          claims.iss !== env.APP_NAME ||
+          claims.exp <= now ||
+          claims.iat > now
+        )
+          return yield* Effect.fail(new Unauthorized())
+
+        return { userId: claims.sub, userRole: claims.role }
+      }),
+
+      createRefreshToken: Effect.fn(function* (userId) {
+        const id = yield* generateSecureString
+        const secret = yield* generateSecureString
+        const hashedSecret = yield* hashSecret(secret)
+
+        const refreshToken = `${id}.${secret}`
+        const now = yield* DateTime.now
+        const expiresAt = DateTime.add(now, { days: 7 }).pipe(DateTime.toDate)
+
+        const session = yield* Session.create({
+          id: id as SessionId,
+          userId,
+          token: hashedSecret,
+          expiresAt,
+          ipAddress: null,
+          userAgent: null,
+        })
+        yield* sessionRepository.save(session)
+
+        return { refreshToken, expiresAt }
+      }),
+
+      verifyRefreshToken: Effect.fn(function* (token) {
+        const [id, secret] = token.split('.')
+        if (!id || !secret) return yield* Effect.fail(new Unauthorized())
+
+        const result = yield* sessionRepository.findWithUser(id as SessionId)
+        if (!result) return yield* Effect.fail(new Unauthorized())
+        let { session, user } = result
+
+        const hashedSecret = yield* hashSecret(secret)
+        const isValid = constantTimeEqual(hashedSecret, session.token)
+
+        const now = yield* DateTime.now
+        const expiresTime = DateTime.makeUnsafe(session.expiresAt)
+        const isExpired = DateTime.isGreaterThanOrEqualTo(now, expiresTime)
+
+        if (!isValid || isExpired) {
+          yield* sessionRepository.delete(session)
+          return yield* Effect.fail(new Unauthorized())
+        }
+
+        const renewThreshold = DateTime.subtract(expiresTime, { days: 1 })
+        if (DateTime.isGreaterThanOrEqualTo(now, renewThreshold)) {
+          const extendedExpriesAt = DateTime.add(now, {
+            days: 7,
+          }).pipe(DateTime.toDate)
+          session = session.update({ expiresAt: extendedExpriesAt })
+          yield* sessionRepository.save(session)
+        }
+
+        return {
+          user,
+          expiresAt: session.expiresAt,
+        }
+      }),
+    })
+  })
+)
