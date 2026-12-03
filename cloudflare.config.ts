@@ -9,6 +9,7 @@ export default {
     name: 'effect-auth',
     compatibilityDate: '2026-11-27',
     observability: { enabled: true },
+    cache: { enabled: true },
     entrypoint,
     env: {
       DB: bindings.d1({
