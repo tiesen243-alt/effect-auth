@@ -1,12 +1,16 @@
 {
   "compilerOptions": {
     // Environment setup & latest features
-    "lib": ["es2024"],
+    "lib": ["es2024", "dom"],
     "target": "es2024",
     "module": "preserve",
     "moduleDetection": "force",
     "allowJs": true,
-    "types": ["bun", "vite-plus/client"],
+    "types": [
+      "bun",
+      "vite-plus/client",
+      "effect/ui/html/HtmlServerViteDocument"
+    ],
     "paths": {
       "@/*": ["./src/*"]
     },

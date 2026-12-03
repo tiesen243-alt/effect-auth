@@ -31,4 +31,9 @@ export default {
   sortPackageJson: {
     sortScripts: true,
   },
+
+  sortTailwindcss: {
+    functions: ['cn'],
+    stylesheet: './src/presentation/views/globals.css',
+  },
 } satisfies OxfmtConfig

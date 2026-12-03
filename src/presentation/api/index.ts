@@ -6,7 +6,7 @@ import { OAuthApi } from '@/presentation/api/oauth.api'
 import { PasswordApi } from '@/presentation/api/password.api'
 import { SessionApi } from '@/presentation/api/session.api'
 
-export class Api extends HttpApi.make('effect-auth')
+export class Api extends HttpApi.make('api')
   .add(AuthApi)
   .add(OAuthApi)
   .add(SessionApi)
