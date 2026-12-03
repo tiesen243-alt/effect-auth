@@ -132,7 +132,7 @@ The Vite development server uses port `3000` by default.
 
 ## API documentation
 
-The Worker serves interactive API documentation at `/docs` and the generated OpenAPI document at `/openapi.json`. API routes are grouped under `/api/auth`; consult the generated specification for the current endpoint contracts.
+The Worker serves interactive API documentation at `/api/docs` and the generated OpenAPI document at `/api/openapi.json`.
 
 ## Common commands
 
