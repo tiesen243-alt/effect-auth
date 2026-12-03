@@ -1,86 +1,72 @@
 # effect-auth
 
-A type-safe authentication service built with TypeScript, Effect, and Cloudflare Workers.
+A type-safe authentication service built with TypeScript, Effect, and Cloudflare Workers. The project provides a modular foundation for building authentication and account-management features, with clear boundaries between domain rules, application workflows, infrastructure, and HTTP presentation.
 
-`effect-auth` combines an Effect-based application layer with a D1/Drizzle persistence implementation and a server-rendered TypeScript UI. It provides registration, credential login, email verification, refresh-token sessions, access-token middleware, and reserved API surfaces for OAuth, password recovery, session management, and two-factor authentication.
+## Project goals
 
-## Features
+- Keep authentication rules independent of HTTP and database details.
+- Model workflows and dependencies explicitly with Effect.
+- Define typed HTTP contracts and generate OpenAPI documentation from them.
+- Use Cloudflare Workers and D1 for a lightweight serverless deployment model.
+- Make it straightforward to extend the service with new use cases, controllers, and integrations.
 
-- Account registration and credential login
-- Ed25519-signed, 15-minute access tokens
-- 7-day refresh-token sessions with automatic renewal
-- HttpOnly access and refresh token cookies
-- Email-verification token generation and verification
-- Protected `whoami` endpoint through Effect HTTP middleware
-- Cloudflare D1 persistence through Drizzle ORM
-- Effect HTTP API with generated OpenAPI and Scalar documentation
-- Server-rendered UI built with Effect HTML, Vite, and Tailwind CSS
-- Hexagonal architecture with domain, application, infrastructure, and presentation modules
+## Architecture
 
-## Implementation status
-
-The core credential flows are implemented in `src/application/use-cases/auth/` and wired by `src/presentation/http/controllers/auth.controller.ts`.
-
-| Area | Status |
-| --- | --- |
-| Register, login, refresh, verify-email, and whoami | Implemented |
-| Logout, resend verification, and other auth routes | API routes exist; remaining handlers use the shared not-implemented use case |
-| OAuth | Route definitions exist, but provider implementation is still pending |
-| Password recovery | Route definitions exist, but forgot/reset/change handlers are pending |
-| Sessions | Route definitions exist, but list/revoke handlers are pending |
-| Two-factor authentication | Route definitions exist, but generation/verification and recovery-code handlers are pending |
-
-## Tech stack
-
-- [Bun](https://bun.com/) 1.4.5+ — package manager and JavaScript runtime
-- [Effect](https://effect.website/) 4 — application logic, dependency injection, HTTP, crypto, and UI
-- [Cloudflare Workers](https://developers.cloudflare.com/workers/) — serverless runtime
-- [Cloudflare D1](https://developers.cloudflare.com/d1/) — SQLite database
-- [Drizzle ORM](https://orm.drizzle.team/) — database schema, repositories, and migrations
-- [Vite Plus](https://viteplus.dev/) — development, build, formatting, and lint tooling
-- [Tailwind CSS](https://tailwindcss.com/) 4 — presentation styling
-- [TypeScript](https://www.typescriptlang.org/) — strict, type-safe implementation
-
-## Project structure
+The codebase follows a layered, ports-and-adapters style. Each layer has a focused responsibility and communicates through typed interfaces and Effect services.
 
 ```text
 src/
 ├── application/
-│   ├── dtos/             # Effect Schema request and response DTOs
-│   ├── ports/            # Repository and service interfaces
-│   └── use-cases/        # Credential, refresh, verification, and placeholder use cases
+│   ├── dtos/             # Input and output contracts for workflows
+│   ├── ports/            # Interfaces for persistence and external services
+│   └── use-cases/        # Application workflows
 ├── domain/
-│   ├── entities/         # User, account, session, verification, and 2FA entities
-│   ├── errors/           # Typed authentication errors
-│   └── types.ts          # Shared claims and domain types
+│   ├── entities/         # Core authentication and account concepts
+│   ├── errors/           # Domain-level errors
+│   └── types.ts          # Shared domain types
 ├── infrastructure/
-│   ├── persistence/
-│   │   └── drizzle/      # D1 client, schema, migrations, mappers, and repositories
-│   └── services/         # Ed25519 auth and password services
+│   ├── persistence/     # Database adapters, schema, and migrations
+│   └── services/        # Concrete service integrations
 ├── presentation/
-│   ├── api/              # Effect HTTP API groups and endpoint definitions
-│   ├── http/             # Controllers and authentication middleware
-│   └── views/            # Server-rendered routes, pages, components, and CSS
-├── shared/               # Constants, crypto helpers, schemas, and utilities
+│   ├── api/              # Typed HTTP API groups and endpoint contracts
+│   ├── http/             # Controllers and middleware
+│   └── views/            # Web UI, routes, and styling
+├── shared/               # Reusable utilities and cross-cutting helpers
 └── index.ts              # Worker entry point and dependency composition
 
 public/                   # Static assets
-cloudflare.config.ts      # Cloudflare worker, D1 binding, and secret configuration
-vite.config.mts           # Vite, Cloudflare, Tailwind, format, and lint configuration
+cloudflare.config.ts      # Worker, D1 binding, and secret configuration
+vite.config.mts           # Local development and build configuration
 ```
 
-## How it fits together
+### Adding a feature
 
-The Cloudflare entry point in `src/index.ts` composes the presentation, application, and infrastructure Effect layers. HTTP API endpoints are defined under `src/presentation/api/`, implemented by controllers in `src/presentation/http/controllers/`, and executed through application use cases.
+A feature typically spans the layers while keeping their responsibilities separate:
 
-Use cases depend on Effect services and repository ports rather than concrete storage implementations. `src/infrastructure/infrastructure.module.ts` provides the Drizzle repositories, Ed25519 token service, and scrypt password service. Login verifies credentials and creates access/refresh tokens; refresh tokens are hashed and stored as sessions in D1.
+1. Define or update domain entities, types, and errors in `src/domain/`.
+2. Add request/response DTOs, service or repository ports, and the use case in `src/application/`.
+3. Implement or extend the required adapter in `src/infrastructure/`.
+4. Describe the HTTP contract in `src/presentation/api/`, then connect it to application behavior through a controller in `src/presentation/http/controllers/`.
+5. Compose any new Effect services in the corresponding module and verify the feature with the project checks.
+
+The Worker entry point, `src/index.ts`, composes the presentation, application, and infrastructure layers. API definitions provide typed contracts and OpenAPI output; controllers translate HTTP requests into application workflows. Infrastructure adapters satisfy application ports, keeping use cases decoupled from the chosen persistence and service implementations.
+
+## Technology
+
+- [Bun](https://bun.com/) 1.4.5+ — package manager and JavaScript runtime
+- [Effect](https://effect.website/) — typed application logic, dependency composition, HTTP, cryptography, and UI
+- [Cloudflare Workers](https://developers.cloudflare.com/workers/) — serverless runtime
+- [Cloudflare D1](https://developers.cloudflare.com/d1/) — SQLite database
+- [Drizzle ORM](https://orm.drizzle.team/) — database schema and migrations
+- [Vite Plus](https://viteplus.dev/) — development and build tooling
+- [Tailwind CSS](https://tailwindcss.com/) — utility-first styling
+- [TypeScript](https://www.typescriptlang.org/) — strict, type-safe implementation
 
 ## Prerequisites
 
 - Bun 1.4.5 or later
-- A Cloudflare account with Workers and D1 access
-- Project dependencies: install them with Bun
-- OpenSSL, for generating Ed25519 key pairs
+- A Cloudflare account with Workers and D1 access for deployment and database operations
+- OpenSSL, if generating Ed25519 keys locally
 
 ## Installation
 
@@ -90,24 +76,24 @@ bun install
 
 ## Configuration
 
-Copy the example environment file:
+Copy the example environment file for local development:
 
 ```bash
 cp .env.example .env
 ```
 
-Configure these values:
+The Worker configuration uses these values:
 
 | Variable | Description |
 | --- | --- |
-| `APP_NAME` | Issuer name used in access-token claims and API metadata |
-| `PRIVATE_KEY_PEM` | Ed25519 PKCS8 private key used to sign access tokens |
-| `PUBLIC_KEY_PEM` | Matching Ed25519 public key used to verify access tokens |
-| `CORS_ORIGIN` | Comma-separated list of allowed browser origins |
+| `APP_NAME` | Application name used in authentication metadata |
+| `PRIVATE_KEY_PEM` | Ed25519 PKCS8 private key for signing tokens |
+| `PUBLIC_KEY_PEM` | Matching Ed25519 public key for token verification |
+| `CORS_ORIGIN` | Comma-separated list of allowed origins |
 
-Cloudflare bindings and secrets are declared in `cloudflare.config.ts`. The local example sets `APP_NAME=yuurei`, `CORS_ORIGIN=http://localhost:5173`, and placeholder key values.
+Cloudflare bindings and secrets are declared in `cloudflare.config.ts`. For deployed Workers, configure credentials as Cloudflare secrets and keep private keys out of source control.
 
-### Generate an Ed25519 key pair
+To generate an Ed25519 key pair with OpenSSL:
 
 ```bash
 openssl genpkey \
@@ -120,90 +106,50 @@ openssl pkey \
   -out jwt-ed25519-public.pem
 ```
 
-Set `PRIVATE_KEY_PEM` and `PUBLIC_KEY_PEM` to the contents of those PEM files.
+Set `PRIVATE_KEY_PEM` and `PUBLIC_KEY_PEM` to the contents of the generated files.
 
-> Keep private keys and signing credentials out of source control. Configure deployed Worker secrets through Cloudflare instead.
+## Database
 
-## Database setup
-
-Generate the Drizzle migration files:
+Generate Drizzle migrations from the schema:
 
 ```bash
 bun run db:generate
 ```
 
-Apply migrations to the D1 database configured by `cloudflare.config.ts`:
+Apply migrations to the D1 database configured in `cloudflare.config.ts`:
 
 ```bash
 bun run db:migrate
 ```
 
-The database schema is defined in `src/infrastructure/persistence/drizzle/drizzle.schema.ts` and includes users, accounts, sessions, two-factor records, recovery codes, and verifications.
-
 ## Development
 
-Prepare generated Cloudflare configuration, then start the local Worker:
+Prepare the generated configuration and start the local Worker:
 
 ```bash
 bun run prepare
 bun run dev
 ```
 
-The Vite development server is configured on port `3000`.
+The Vite development server uses port `3000` by default.
 
 ## API documentation
 
-When the Worker is running, the API is available under:
+The Worker serves interactive API documentation at `/docs` and the generated OpenAPI document at `/openapi.json`. API routes are grouped under `/api/auth`; consult the generated specification for the current endpoint contracts.
 
-```text
-/api/auth
-```
-
-Interactive Scalar documentation:
-
-```text
-/docs
-```
-
-OpenAPI JSON:
-
-```text
-/openapi.json
-```
-
-Implemented credential endpoints include:
-
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| `POST` | `/api/auth/login` | Verify credentials and set access/refresh cookies |
-| `POST` | `/api/auth/register` | Create a user and credential account |
-| `POST` | `/api/auth/refresh` | Rotate a refresh session and issue a new access token |
-| `POST` | `/api/auth/verify-email` | Verify an email with a verification token |
-| `GET` | `/api/auth/whoami` | Return the authenticated user identity |
-
-The API also declares OAuth, password, session, and two-factor route groups; those endpoints are still pending implementation.
-
-## Scripts
+## Common commands
 
 | Command | Description |
 | --- | --- |
-| `bun run dev` | Start the Cloudflare Worker development server |
+| `bun run dev` | Start the local Worker development server |
 | `bun run build` | Create a Cloudflare deployment build |
 | `bun run deploy` | Deploy the Worker with Wrangler |
-| `bun run db:generate` | Generate Drizzle migrations from the TypeScript schema |
+| `bun run db:generate` | Generate Drizzle migrations |
 | `bun run db:migrate` | Apply migrations to the configured D1 database |
-| `bun run typecheck` | Generate Worker types and run the Bun/TypeScript check |
+| `bun run typecheck` | Generate Worker types and run type checks |
 | `bun run prepare` | Generate the Vite Plus/Cloudflare configuration |
-
-## Quality checks
-
-```bash
-bun run typecheck
-bunx oxfmt
-bunx oxlint
-```
-
-Source formatting and lint configuration live in `oxfmt.config.ts` and `oxlint.config.ts`. The repository currently contains unit tests for shared CUID behavior, such as `src/shared/cuid.test.ts`, but no dedicated test script is defined in `package.json`.
+| `bunx oxfmt` | Format source files |
+| `bunx oxlint` | Lint source files |
 
 ## Deployment
 
@@ -212,7 +158,7 @@ bun run build
 bun run deploy
 ```
 
-Before deployment, confirm `cloudflare.config.ts` contains the intended Worker name and D1 binding, then configure all required Cloudflare secrets.
+Before deploying, configure the Worker and D1 binding in `cloudflare.config.ts`, and set the required Cloudflare secrets and environment values.
 
 ## License
 
