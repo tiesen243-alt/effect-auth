@@ -10,6 +10,7 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   server: { port: 3000 },
 
+  optimizeDeps: { exclude: ['effect'] },
   environments: {
     client: {
       build: {

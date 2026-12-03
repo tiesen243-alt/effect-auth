@@ -48,8 +48,8 @@ const appRoute = HtmlServerHttp.layerHttp(App, {
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           ${page.head}
         </head>
-        <body ${page.bodyAttributes}>
-          <div id="app">${page.html}</div>
+        <body id="root" ${page.bodyAttributes}>
+          ${page.html}
           <script type="application/json" id="state">
             ${HtmlServer.serializeState(page.state)}
           </script>

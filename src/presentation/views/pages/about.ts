@@ -10,5 +10,6 @@ export const AboutPage = Html.component({
     // noop
   },
   update: {},
-  view: (h) => h.main.class().children(h.h1.children('About')),
+  view: (h) =>
+    h.main.class('container py-4 flex-1').children(h.h1.children('About')),
 })

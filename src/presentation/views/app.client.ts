@@ -9,6 +9,7 @@ import * as BrowserRouter from 'effect/ui/html/BrowserRouter'
 import * as HtmlHydrate from 'effect/ui/html/HtmlHydrate'
 import * as Router from 'effect/ui/Router'
 
+import { ApiClient } from '@/presentation/api/index.client'
 import { App } from '@/presentation/views/app'
 import { AppRoute } from '@/presentation/views/routes'
 
@@ -16,13 +17,11 @@ const state = JSON.parse(document.getElementById('state')!.textContent)
 const Main = HtmlHydrate.hydrate(
   App,
   Router.props(AppRoute),
-  document.getElementById('app')!,
+  document.getElementById('root')!,
   state as State
 ).pipe(
-  Layer.provide([
-    BrowserRouter.layer({ routes: AppRoute }),
-    FetchHttpClient.layer,
-  ])
+  Layer.provide([BrowserRouter.layer({ routes: AppRoute }), ApiClient.layer]),
+  Layer.provide(FetchHttpClient.layer)
 )
 
 Layer.launch(Main).pipe(Effect.runFork)

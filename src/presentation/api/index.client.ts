@@ -1,4 +1,5 @@
 import * as Context from 'effect/Context'
+import * as Effect from 'effect/Effect'
 import * as Function from 'effect/Function'
 import * as HttpApiClient from 'effect/http-api/HttpApiClient'
 import * as HttpApiMiddleware from 'effect/http-api/HttpApiMiddleware'
@@ -31,6 +32,24 @@ export class ApiClient extends Context.Service<
             HttpClientRequest.prependUrl(getBaseUrl()),
             HttpClientRequest.acceptJson
           )
+        ),
+        HttpClient.transformResponse(
+          Effect.fn(function* (httpEffect) {
+            let response = yield* httpEffect
+            if (response.status === 401) {
+              const res = yield* Effect.promise((signal) =>
+                fetch(`${getBaseUrl()}/api/auth/refresh`, {
+                  credentials: 'include',
+                  method: 'POST',
+                  signal,
+                })
+              )
+
+              if (res.ok) response = yield* httpEffect
+            }
+
+            return response
+          })
         )
       ),
   }),
