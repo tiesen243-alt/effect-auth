@@ -7,6 +7,7 @@ import { NavigationLinks } from 'effect/ui/kit'
 import * as Router from 'effect/ui/Router'
 import * as UiSchema from 'effect/ui/UiSchema'
 
+import { typographyVariants } from '@/presentation/views/components/ui/typography'
 import globalsCss from '@/presentation/views/globals.css?url'
 import { IndexPage } from '@/presentation/views/pages/_index'
 import { AboutPage } from '@/presentation/views/pages/about'
@@ -60,47 +61,52 @@ export const App = AppDef.make({
 
   view: (h, { route }) =>
     h.div.class(cn('flex min-h-dvh flex-col font-sans antialiased')).children(
-      h.header.class(cn('border-b bg-popover')).children(
-        NavigationLinks(h, {
-          view: (p) =>
-            p
-              .root(
-                h.nav.class(
-                  cn('container flex h-14 items-center justify-between')
-                )
-              )
-              .children(
-                h.a
-                  .attr('href', AppRoute.Index.href())
-                  .class(cn('flex-1 text-xl font-bold'))
-                  .children('Yuurei'),
-                p
-                  .list(
-                    h.ul.class(cn('flex items-center justify-between gap-4'))
+      h.header
+        .class(
+          cn('border-b bg-popover/70 backdrop-blur-sm backdrop-saturate-150')
+        )
+        .children(
+          NavigationLinks(h, {
+            view: (p) =>
+              p
+                .root(
+                  h.nav.class(
+                    cn('container flex h-14 items-center justify-between')
                   )
-                  .children(
-                    navLinks(route).map((l) =>
-                      p.item(h.li.key(l.label)).children(
-                        p
-                          .link({
-                            element: h.a
-                              .attr('href', l.href)
-                              .class(
-                                cn(
-                                  'text-muted-foreground hover:text-foreground',
-                                  l.active && 'text-foreground underline'
-                                )
-                              ),
-                            active: l.active,
-                          })
-
-                          .children(l.label)
+                )
+                .children(
+                  h.a
+                    .attr('href', AppRoute.Index.href())
+                    .class(cn(typographyVariants({ variant: 'h3' })))
+                    .children('Yuurei'),
+                  p
+                    .list(
+                      h.ul.class(cn('flex items-center justify-between gap-4'))
+                    )
+                    .children(
+                      navLinks(route).map((l) =>
+                        p.item(h.li.key(l.label)).children(
+                          p
+                            .link({
+                              element: h.a
+                                .attr('href', l.href)
+                                .class(
+                                  cn(
+                                    typographyVariants(),
+                                    l.active
+                                      ? 'text-foreground underline'
+                                      : 'text-muted-foreground hover:text-foreground'
+                                  )
+                                ),
+                              active: l.active,
+                            })
+                            .children(l.label)
+                        )
                       )
                     )
-                  )
-              ),
-        })
-      ),
+                ),
+          })
+        ),
       AppRoute.match(route, {
         Index: (r) => IndexPage(h, { key: AppRoute.printPath(r) }),
         About: (r) => AboutPage(h, { key: AppRoute.printPath(r) }),

@@ -1,5 +1,6 @@
 import { cn } from 'cn'
 import * as Effect from 'effect/Effect'
+import * as Atom from 'effect/reactivity/Atom'
 import * as Schema from 'effect/Schema'
 import * as Command from 'effect/ui/Command'
 import * as Component from 'effect/ui/Component'
@@ -23,18 +24,18 @@ class LoadCurrentUser extends Command.Service<LoadCurrentUser>()(
   'presentation/views/pages/LoadCurrentUser',
   { success: IndexMessage }
 ) {
-  public static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const apiClient = yield* ApiClient
-
-      return () =>
-        apiClient.auth.whoami().pipe(
-          Effect.match({
-            onSuccess: ({ data }) => IndexMessage.UserLoaded({ user: data }),
-            onFailure: () => IndexMessage.UserLoadFailed(),
-          })
-        )
-    })
+  public static readonly layer = this.toLayer(() =>
+    ApiClient.query('auth', 'whoami', {
+      reactivityKeys: ['whoami'],
+      timeToLive: '10 minutes',
+      staleTime: '5 minutes',
+    }).pipe(
+      Atom.getResult,
+      Effect.match({
+        onSuccess: ({ data }) => IndexMessage.UserLoaded({ user: data }),
+        onFailure: () => IndexMessage.UserLoadFailed(),
+      })
+    )
   )
 }
 

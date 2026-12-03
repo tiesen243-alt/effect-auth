@@ -2,13 +2,14 @@ import { env } from 'cloudflare:workers'
 import * as Digest from 'effect/crypto/Digest'
 import * as SecureRandom from 'effect/crypto/SecureRandom'
 import * as Signature from 'effect/crypto/Signature'
+import { FetchHttpClient } from 'effect/http'
 import * as HttpApiBuilder from 'effect/http-api/HttpApiBuilder'
 import * as HttpApiScalar from 'effect/http-api/HttpApiScalar'
 import * as OpenApi from 'effect/http-api/OpenApi'
-import * as FetchHttpClient from 'effect/http/FetchHttpClient'
 import * as HttpRouter from 'effect/http/HttpRouter'
 import * as HttpServer from 'effect/http/HttpServer'
 import * as Layer from 'effect/Layer'
+import * as AtomRegistry from 'effect/reactivity/AtomRegistry'
 import * as HtmlServer from 'effect/ui/html/HtmlServer'
 import * as HtmlServerHttp from 'effect/ui/html/HtmlServerHttp'
 
@@ -19,7 +20,6 @@ import { VerifyEmailUseCase } from '@/application/use-cases/verify-email.use-cas
 import { WhoamiUseCase } from '@/application/use-cases/whoami.use-case'
 import { Infrastructure } from '@/infrastructure'
 import { Api } from '@/presentation/api'
-import { ApiClient } from '@/presentation/api/index.client'
 import { TwoFactorHandler } from '@/presentation/handlers/2fa.handler'
 import { AuthHandler } from '@/presentation/handlers/auth.handler'
 import { OAuthHandler } from '@/presentation/handlers/oauth.handler'
@@ -58,7 +58,7 @@ const appRoute = HtmlServerHttp.layerHttp(App, {
       </html>
     `
   },
-}).pipe(Layer.provide(ApiClient.layer))
+})
 
 const apiRoute = HttpApiBuilder.layer(Api, {
   openapiPath: '/openapi.json',
@@ -110,13 +110,25 @@ const routes = Layer.provide(Layer.mergeAll(appRoute, apiRoute, docsRoute), [
   }),
   HttpServer.layerServices,
 
-  Signature.layerWebCrypto,
+  Layer.provideMerge(Signature.layerWebCrypto, SecureRandom.layerWebCrypto),
   Digest.layerWebCrypto,
+]).pipe(
+  Layer.provide([FetchHttpClient.layer, AtomRegistry.layer]),
+  Layer.provide(
+    Layer.succeed(FetchHttpClient.RequestInit, { credentials: 'include' })
+  )
+)
 
-  FetchHttpClient.layer,
-]).pipe(Layer.provide(SecureRandom.layerWebCrypto))
+const globalForHmr = globalThis as unknown as {
+  __EFFECT_DISPOSE__?: () => Promise<void>
+}
+if (globalForHmr.__EFFECT_DISPOSE__) {
+  await globalForHmr.__EFFECT_DISPOSE__()
+  globalForHmr.__EFFECT_DISPOSE__ = undefined
+}
 
-const { handler } = HttpRouter.toWebHandler(routes)
+const { handler, dispose } = HttpRouter.toWebHandler(routes)
+globalForHmr.__EFFECT_DISPOSE__ = dispose
 
 export default {
   fetch: (req) => handler(req, {} as never),

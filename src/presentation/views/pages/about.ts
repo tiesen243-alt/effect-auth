@@ -6,9 +6,7 @@ export const AboutPage = Html.component({
   model: Schema.Void,
   message: Schema.Void,
 }).make({
-  init: () => {
-    // noop
-  },
+  init: () => undefined,
   update: {},
   view: (h) =>
     h.main.class('container py-4 flex-1').children(h.h1.children('About')),
