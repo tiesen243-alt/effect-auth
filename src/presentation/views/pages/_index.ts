@@ -19,7 +19,7 @@ const IndexMessage = UiSchema.TaggedEnum({
   UserLoadFailed: {},
 })
 
-class LoadCurrentUser extends Command.Service<LoadCurrentUser>()(
+export class LoadCurrentUser extends Command.Service<LoadCurrentUser>()(
   'presentation/views/pages/LoadCurrentUser',
   { success: IndexMessage }
 ) {
@@ -53,7 +53,7 @@ export const IndexPage = Html.component({
     },
     view: (h, model) =>
       h.main.class(cn('container flex flex-1 flex-col gap-4 py-4')).children(
-        Typography(h, { variant: 'h1' }).children(
+        Typography(h, { variant: 'h3', as: 'h1' }).children(
           model.user ? `Hello, ${model.user.username}` : 'Loading...'
         ),
 

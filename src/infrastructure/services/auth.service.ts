@@ -95,10 +95,10 @@ export const authService = Layer.effect(
       }),
 
       verifyRefreshToken: Effect.fn(function* (token) {
-        const [id, secret] = token.split('.')
+        const [id, secret] = token.split('.') as [SessionId, string]
         if (!id || !secret) return yield* Effect.fail(new Unauthorized())
 
-        const result = yield* sessionRepository.findWithUser(id as SessionId)
+        const result = yield* sessionRepository.findWithUser(id)
         if (!result) return yield* Effect.fail(new Unauthorized())
         let { session, user } = result
 
@@ -123,10 +123,7 @@ export const authService = Layer.effect(
           yield* sessionRepository.save(session)
         }
 
-        return {
-          user,
-          expiresAt: session.expiresAt,
-        }
+        return { id, user, expiresAt: session.expiresAt }
       }),
     })
   })

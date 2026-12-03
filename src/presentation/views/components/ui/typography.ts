@@ -2,6 +2,7 @@ import type { VariantProps } from 'class-variance-authority'
 import type * as Html from 'effect/ui/html/Html'
 
 import { cva } from 'class-variance-authority'
+import { cn } from 'cn'
 
 type TypographyElement<Msg, R = never> = Html.Element<
   Msg,
@@ -35,19 +36,26 @@ const typographyVariants = cva('text-base font-normal', {
 })
 
 function Typography<Msg, R = never>(
-  h: { readonly p: TypographyElement<Msg> },
+  h: Html.H<Msg>,
   {
     variant = 'p',
     className = '',
+    as,
     ...options
   }: {
     readonly element?: TypographyElement<Msg, R> | undefined
-  } & VariantProps<typeof typographyVariants> & { className?: string } = {}
+    readonly className?: string
+    readonly as?: keyof Html.H<Msg>
+  } & VariantProps<typeof typographyVariants> = {}
 ): TypographyElement<Msg, R> {
-  const element: TypographyElement<Msg, R> = options.element ?? h.p
+  let element = h[variant ?? 'p'] as TypographyElement<Msg, R>
+  if (as) element = h[as] as TypographyElement<Msg, R>
+  else if (options.element) ({ element } = options)
 
   return element
-    .forward((node) => node.class(typographyVariants({ variant, className })))
+    .forward((node) =>
+      node.class(cn(typographyVariants({ variant, className })))
+    )
     .attr('data-slot', 'typography')
 }
 

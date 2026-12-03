@@ -15,7 +15,10 @@ export class LoginDto extends ApiResponse<LoginDto>()(
 ) {}
 
 export namespace LoginDto {
-  export const Input = Schema.Struct({ email: Email, password: Password })
+  export const Input = Schema.Struct({
+    email: Email,
+    password: Schema.Redacted(Password),
+  })
   export type Input = typeof Input.Type
 
   export const Output = LoginDto.fields.data

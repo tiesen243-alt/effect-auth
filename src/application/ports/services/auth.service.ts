@@ -33,4 +33,4 @@ export class AuthService extends Context.Service<
       token: string
     ) => Effect<SessionWithUser, Unauthorized, Digest>
   }
->()('application/ports/AuthService') {}
+>()('application/ports/services/AuthService') {}

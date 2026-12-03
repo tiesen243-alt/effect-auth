@@ -4,25 +4,16 @@ import * as Head from 'effect/ui/Head'
 import * as Html from 'effect/ui/html/Html'
 import * as HtmlHead from 'effect/ui/html/HtmlHead'
 import * as HtmlServer from 'effect/ui/html/HtmlServer'
-import { NavigationLinks } from 'effect/ui/kit'
+import { NavigationLinks } from 'effect/ui/kit/NavigationLinks'
 import * as Router from 'effect/ui/Router'
 import * as UiSchema from 'effect/ui/UiSchema'
 
-import { typographyVariants } from '@/presentation/views/components/ui/typography'
+import { Typography } from '@/presentation/views/components/ui/typography'
 import globalsCss from '@/presentation/views/globals.css?url'
-import { IndexPage } from '@/presentation/views/pages/_index'
-import { AboutPage } from '@/presentation/views/pages/about'
-import { AppRoute, AppTitle } from '@/presentation/views/routes'
+import { AppRoute, AppRouter, AppTitle } from '@/presentation/views/routes'
 
 const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
-})
-
-const AppDef = Html.component({
-  name: 'presentation/views/pages/App',
-  props: Schema.Struct({ route: AppRoute }),
-  model: Schema.Struct({ route: AppRoute }),
-  message: AppMessage,
 })
 
 const navLinks = (route: AppRoute) => [
@@ -38,7 +29,12 @@ const navLinks = (route: AppRoute) => [
   },
 ]
 
-export const App = AppDef.make({
+export const App = Html.component({
+  name: 'presentation/views/pages/App',
+  props: Schema.Struct({ route: AppRoute }),
+  model: Schema.Struct({ route: AppRoute }),
+  message: AppMessage,
+}).make({
   init: ($) => ({ route: $.props.route }),
 
   update: { ChangedRoute: ($, { route }) => $.evolve({ route }) },
@@ -53,7 +49,10 @@ export const App = AppDef.make({
     HtmlHead.lang('en'),
     Head.title(AppTitle(model.route)),
 
-    HtmlHead.link({ rel: 'preconnect', href: 'https://fonts.googleapis.com' }),
+    HtmlHead.link({
+      rel: 'preconnect',
+      href: 'https://fonts.googleapis.com',
+    }),
     HtmlHead.link({ rel: 'preconnect', href: 'https://fonts.gstatic.com' }),
     HtmlHead.link({
       rel: 'stylesheet',
@@ -78,32 +77,26 @@ export const App = AppDef.make({
                   )
                 )
                 .children(
-                  h.a
+                  Typography(h, { variant: 'h3', as: 'a' })
                     .attr('href', AppRoute.Index.href())
-                    .class(cn(typographyVariants({ variant: 'h3' })))
                     .children('Yuurei'),
                   p
                     .list(
                       h.ul.class(cn('flex items-center justify-between gap-4'))
                     )
                     .children(
-                      navLinks(route).map((l) =>
-                        p.item(h.li.key(l.label)).children(
+                      navLinks(route).map(({ href, label, active }) =>
+                        p.item(h.li.key(href)).children(
                           p
-                            .link({
-                              element: h.a
-                                .attr('href', l.href)
-                                .class(
-                                  cn(
-                                    typographyVariants(),
-                                    l.active
-                                      ? 'text-foreground underline'
-                                      : 'text-muted-foreground hover:text-foreground'
-                                  )
-                                ),
-                              active: l.active,
-                            })
-                            .children(l.label)
+                            .link({ element: h.a.attr('href', href), active })
+                            .children(
+                              Typography(h, {
+                                as: 'span',
+                                className: active
+                                  ? 'text-foreground underline'
+                                  : 'text-muted-foreground hover:text-foreground',
+                              }).children(label)
+                            )
                         )
                       ),
 
@@ -113,20 +106,22 @@ export const App = AppDef.make({
                             .attr('href', '/api/docs')
                             .attr('target', '_blank')
                             .attr('rel', 'noopener noreferrer')
-                            .class(
-                              cn('text-muted-foreground hover:text-foreground')
-                            )
-                            .children('Docs'),
+                            .children(
+                              Typography(h, {
+                                as: 'span',
+                                className:
+                                  'text-muted-foreground hover:text-foreground',
+                              }).children('Docs')
+                            ),
                         })
                       )
                     )
                 ),
           })
         ),
-      AppRoute.match(route, {
-        Index: (r) => IndexPage(h, { key: AppRoute.printPath(r) }),
-        About: (r) => AboutPage(h, { key: AppRoute.printPath(r) }),
-      }),
+
+      AppRouter(h, route),
+
       h.footer
         .class(cn('border-t bg-card py-8'))
         .children(

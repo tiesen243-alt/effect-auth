@@ -52,7 +52,8 @@ function Button<Msg, R = never>(
     readonly element?: ButtonPrimitive.ButtonElement<Msg, R> | undefined
     readonly props?: ButtonPrimitive.ButtonProps | undefined
     readonly onPress?: NoInfer<Msg> | undefined
-  } & VariantProps<typeof buttonVariants> & { className?: string } = {}
+    readonly className?: string
+  } & VariantProps<typeof buttonVariants> = {}
 ) {
   return ButtonPrimitive.Button(h, options)
     .class(cn(buttonVariants({ variant, size, className })))

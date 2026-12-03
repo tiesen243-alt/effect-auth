@@ -5,6 +5,7 @@ import type { Signature } from 'effect/crypto/Signature'
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
+import * as Redacted from 'effect/Redacted'
 
 import type { LoginDto } from '@/application/dtos/auth/login.dto'
 
@@ -49,7 +50,7 @@ export class LoginUseCase extends Context.Service<
           )
 
         const isValid = yield* passwordService.verify(
-          input.password,
+          Redacted.value(input.password),
           result.password
         )
         if (!isValid)

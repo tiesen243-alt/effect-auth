@@ -3,11 +3,13 @@ import { HttpServerResponse } from 'effect/http'
 import * as HttpApiBuilder from 'effect/http-api/HttpApiBuilder'
 
 import { LoginDto } from '@/application/dtos/auth/login.dto'
+import { LogoutDto } from '@/application/dtos/auth/logout.dto'
 import { RefreshDto } from '@/application/dtos/auth/refresh.dto'
 import { RegisterDto } from '@/application/dtos/auth/register.dto'
 import { VerifyEmailDto } from '@/application/dtos/auth/verify-email.dto'
 import { WhoamiDto } from '@/application/dtos/auth/whoami.dto'
 import { LoginUseCase } from '@/application/use-cases/auth/login.use-case'
+import { LogoutUseCase } from '@/application/use-cases/auth/logout.use-case'
 import { RefreshUseCase } from '@/application/use-cases/auth/refresh.use-case'
 import { RegisterUseCase } from '@/application/use-cases/auth/register.use-case'
 import { VerifyEmailUseCase } from '@/application/use-cases/auth/verify-email.use-case'
@@ -74,6 +76,20 @@ export const AuthController = HttpApiBuilder.group(Api, 'auth', (handlers) =>
                 data.accessToken,
                 { ...COOKIE_OPTIONS, maxAge: '15 minutes' },
               ],
+            ])
+          ).pipe(Effect.orDie)
+        )
+      )
+    )
+
+    .handle('logout', () =>
+      LogoutUseCase.use((s) => s.execute()).pipe(
+        Effect.flatMap((data) =>
+          Effect.flatMap(
+            HttpServerResponse.json(new LogoutDto({ data })),
+            HttpServerResponse.setCookies([
+              [REFRESH_TOKEN_COOKIE, '', { ...COOKIE_OPTIONS, maxAge: 0 }],
+              [ACCESS_TOKEN_COOKIE, '', { ...COOKIE_OPTIONS, maxAge: 0 }],
             ])
           ).pipe(Effect.orDie)
         )

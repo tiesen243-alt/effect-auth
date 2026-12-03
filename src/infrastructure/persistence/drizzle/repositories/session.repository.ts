@@ -41,6 +41,10 @@ export const drizzleSessionRepository = Layer.effect(
           user: new User(row.user),
         }
       }),
+
+      deleteById: Effect.fn(function* (id) {
+        yield* db.delete(sessions).where(eq(sessions.id, id)).pipe(Effect.orDie)
+      }),
     })
   })
 )

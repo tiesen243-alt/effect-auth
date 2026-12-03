@@ -1,5 +1,7 @@
 import * as Schema from 'effect/Schema'
+import * as Struct from 'effect/Struct'
 
+import { SessionId } from '@/domain/entities/session.entity'
 import { User } from '@/domain/entities/user.entity'
 
 export const AccessTokenClaims = Schema.Struct({
@@ -12,13 +14,10 @@ export const AccessTokenClaims = Schema.Struct({
 export type AccessTokenClaims = typeof AccessTokenClaims.Type
 
 export const SessionWithUser = Schema.Struct({
-  user: Schema.Struct({
-    id: User.fields.id,
-    username: User.fields.username,
-    email: User.fields.email,
-    role: User.fields.role,
-    image: User.fields.image,
-  }),
+  id: SessionId,
+  user: User.mapFields(
+    Struct.pick(['id', 'username', 'email', 'role', 'image'])
+  ),
   expiresAt: Schema.Date,
 })
 export type SessionWithUser = typeof SessionWithUser.Type

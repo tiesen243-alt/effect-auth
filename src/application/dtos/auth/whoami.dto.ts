@@ -1,13 +1,13 @@
 import * as Schema from 'effect/Schema'
 
-import { User } from '@/domain/entities/user.entity'
+import { SessionWithUser } from '@/domain/types'
 import { ApiResponse } from '@/shared/schema'
 
 export class WhoamiDto extends ApiResponse<WhoamiDto>()(
   'application/dtos/auth/WhoamiDto',
   {
     message: 'User retrieved successfully',
-    data: User,
+    data: SessionWithUser.fields.user,
   }
 ) {}
 
