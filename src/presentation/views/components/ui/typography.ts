@@ -38,14 +38,17 @@ function Typography<Msg, R = never>(
   h: { readonly p: TypographyElement<Msg> },
   {
     variant = 'p',
+    className = '',
     ...options
   }: {
     readonly element?: TypographyElement<Msg, R> | undefined
-  } & VariantProps<typeof typographyVariants> = {}
+  } & VariantProps<typeof typographyVariants> & { className?: string } = {}
 ): TypographyElement<Msg, R> {
   const element: TypographyElement<Msg, R> = options.element ?? h.p
 
-  return element.forward((node) => node.class(typographyVariants({ variant })))
+  return element
+    .forward((node) => node.class(typographyVariants({ variant, className })))
+    .attr('data-slot', 'typography')
 }
 
 export { Typography, typographyVariants }

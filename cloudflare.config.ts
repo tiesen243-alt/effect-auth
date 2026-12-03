@@ -16,10 +16,11 @@ export default {
         name: 'yuurei-db',
       }),
 
-      APP_NAME: bindings.secret(),
       CORS_ORIGIN: bindings.secret(),
       PRIVATE_KEY_PEM: bindings.secret(),
       PUBLIC_KEY_PEM: bindings.secret(),
+
+      VITE_APP_NAME: bindings.secret(),
     },
   },
 } satisfies CloudflareConfig

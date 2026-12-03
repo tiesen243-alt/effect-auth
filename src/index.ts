@@ -29,7 +29,7 @@ const appRoute = HtmlServerHttp.layerHttp(App, {
 })
 
 const apiRoute = HttpApiBuilder.layer(Api, {
-  openapiPath: '/openapi.json',
+  openapiPath: '/api/openapi.json',
 }).pipe(
   Layer.provide(PresentationModule.create()),
   Layer.provide(ApplicationModule.create()),
@@ -39,7 +39,7 @@ const apiRoute = HttpApiBuilder.layer(Api, {
 const docsRoute = HttpApiScalar.layer(
   Api.annotateMerge(
     OpenApi.annotations({
-      title: env.APP_NAME,
+      title: env.VITE_APP_NAME,
       version,
       license: {
         name: licenses.at(0)?.type ?? 'MIT',
@@ -47,7 +47,7 @@ const docsRoute = HttpApiScalar.layer(
       },
     })
   ),
-  { path: '/docs', scalar: { theme: 'kepler' } }
+  { path: '/api/docs', scalar: { theme: 'kepler' } }
 )
 
 const routes = Layer.provide(Layer.mergeAll(appRoute, apiRoute, docsRoute), [

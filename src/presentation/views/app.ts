@@ -105,6 +105,19 @@ export const App = AppDef.make({
                             })
                             .children(l.label)
                         )
+                      ),
+
+                      p.item(h.li).children(
+                        p.link({
+                          element: h.a
+                            .attr('href', '/api/docs')
+                            .attr('target', '_blank')
+                            .attr('rel', 'noopener noreferrer')
+                            .class(
+                              cn('text-muted-foreground hover:text-foreground')
+                            )
+                            .children('Docs'),
+                        })
                       )
                     )
                 ),

@@ -42,7 +42,7 @@ export const authService = Layer.effect(
           {
             sub: userId,
             role: userRole,
-            iss: env.APP_NAME,
+            iss: env.VITE_APP_NAME,
             iat: now,
             exp: now + 15 * 60,
           },
@@ -63,7 +63,7 @@ export const authService = Layer.effect(
         const now = Math.floor(Date.now() / 1000)
 
         if (
-          claims.iss !== env.APP_NAME ||
+          claims.iss !== env.VITE_APP_NAME ||
           claims.exp <= now ||
           claims.iat > now
         )

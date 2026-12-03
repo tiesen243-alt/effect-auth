@@ -8,6 +8,6 @@ export type AppRoute = typeof AppRoute.Type
 
 export const AppTitle = (route: AppRoute) =>
   AppRoute.match(route, {
-    Index: () => 'Yuurei',
-    About: () => 'About | Yuurei',
+    Index: () => import.meta.env.VITE_APP_NAME ?? '',
+    About: () => `About | ${import.meta.env.VITE_APP_NAME}`,
   })

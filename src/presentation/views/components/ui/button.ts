@@ -46,16 +46,17 @@ function Button<Msg, R = never>(
   {
     variant = 'default',
     size = 'default',
+    className = '',
     ...options
   }: {
     readonly element?: ButtonPrimitive.ButtonElement<Msg, R> | undefined
     readonly props?: ButtonPrimitive.ButtonProps | undefined
     readonly onPress?: NoInfer<Msg> | undefined
-  } & VariantProps<typeof buttonVariants> = {}
+  } & VariantProps<typeof buttonVariants> & { className?: string } = {}
 ) {
-  return ButtonPrimitive.Button(h, options).class(
-    cn(buttonVariants({ variant, size }))
-  )
+  return ButtonPrimitive.Button(h, options)
+    .class(cn(buttonVariants({ variant, size, className })))
+    .attr('data-slot', 'button')
 }
 
 export { Button, buttonVariants }

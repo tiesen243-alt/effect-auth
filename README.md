@@ -33,23 +33,7 @@ src/
 │   └── views/            # Web UI, routes, and styling
 ├── shared/               # Reusable utilities and cross-cutting helpers
 └── index.ts              # Worker entry point and dependency composition
-
-public/                   # Static assets
-cloudflare.config.ts      # Worker, D1 binding, and secret configuration
-vite.config.mts           # Local development and build configuration
 ```
-
-### Adding a feature
-
-A feature typically spans the layers while keeping their responsibilities separate:
-
-1. Define or update domain entities, types, and errors in `src/domain/`.
-2. Add request/response DTOs, service or repository ports, and the use case in `src/application/`.
-3. Implement or extend the required adapter in `src/infrastructure/`.
-4. Describe the HTTP contract in `src/presentation/api/`, then connect it to application behavior through a controller in `src/presentation/http/controllers/`.
-5. Compose any new Effect services in the corresponding module and verify the feature with the project checks.
-
-The Worker entry point, `src/index.ts`, composes the presentation, application, and infrastructure layers. API definitions provide typed contracts and OpenAPI output; controllers translate HTTP requests into application workflows. Infrastructure adapters satisfy application ports, keeping use cases decoupled from the chosen persistence and service implementations.
 
 ## Technology
 
@@ -84,12 +68,12 @@ cp .env.example .env
 
 The Worker configuration uses these values:
 
-| Variable | Description |
-| --- | --- |
-| `APP_NAME` | Application name used in authentication metadata |
-| `PRIVATE_KEY_PEM` | Ed25519 PKCS8 private key for signing tokens |
-| `PUBLIC_KEY_PEM` | Matching Ed25519 public key for token verification |
-| `CORS_ORIGIN` | Comma-separated list of allowed origins |
+| Variable          | Description                                        |
+| ----------------- | -------------------------------------------------- |
+| `APP_NAME`        | Application name used in authentication metadata   |
+| `PRIVATE_KEY_PEM` | Ed25519 PKCS8 private key for signing tokens       |
+| `PUBLIC_KEY_PEM`  | Matching Ed25519 public key for token verification |
+| `CORS_ORIGIN`     | Comma-separated list of allowed origins            |
 
 Cloudflare bindings and secrets are declared in `cloudflare.config.ts`. For deployed Workers, configure credentials as Cloudflare secrets and keep private keys out of source control.
 
@@ -110,24 +94,37 @@ Set `PRIVATE_KEY_PEM` and `PUBLIC_KEY_PEM` to the contents of the generated file
 
 ## Database
 
-Generate Drizzle migrations from the schema:
+1. Create a D1 database
 
-```bash
-bun run db:generate
-```
+   Create a new Cloudflare D1 database:
 
-Apply migrations to the D1 database configured in `cloudflare.config.ts`:
+   ```bash
+   cf d1 create
+   ```
 
-```bash
-bun run db:migrate
-```
+   Update the D1 binding in `cloudflare.config.ts` and `package.json` with the database `id` and `name` returned by the command.
+
+2. Generate migrations
+
+   Generate Drizzle migrations from the database schema:
+
+   ```bash
+   bun run db:generate
+   ```
+
+3. Apply migrations
+
+   Apply the generated migrations to the D1 database configured in `cloudflare.config.ts`:
+
+   ```bash
+   bun run db:migrate
+   ```
 
 ## Development
 
-Prepare the generated configuration and start the local Worker:
+Start the local Worker:
 
 ```bash
-bun run prepare
 bun run dev
 ```
 
@@ -139,27 +136,24 @@ The Worker serves interactive API documentation at `/docs` and the generated Ope
 
 ## Common commands
 
-| Command | Description |
-| --- | --- |
-| `bun run dev` | Start the local Worker development server |
-| `bun run build` | Create a Cloudflare deployment build |
-| `bun run deploy` | Deploy the Worker with Wrangler |
-| `bun run db:generate` | Generate Drizzle migrations |
-| `bun run db:migrate` | Apply migrations to the configured D1 database |
-| `bun run typecheck` | Generate Worker types and run type checks |
-| `bun run prepare` | Generate the Vite Plus/Cloudflare configuration |
-| `bunx oxfmt` | Format source files |
-| `bunx oxlint` | Lint source files |
+| Command               | Description                                    |
+| --------------------- | ---------------------------------------------- |
+| `bun run dev`         | Start the local Worker development server      |
+| `bun run build`       | Create a Cloudflare deployment build           |
+| `bun run deploy`      | Deploy the Worker with Wrangler                |
+| `bun run db:generate` | Generate Drizzle migrations                    |
+| `bun run db:migrate`  | Apply migrations to the configured D1 database |
+| `bun run typecheck`   | Generate Worker types and run type checks      |
+| `bunx oxfmt`          | Format source files                            |
+| `bunx oxlint`         | Lint source files                              |
 
 ## Deployment
 
 ```bash
 bun run build
-bun run deploy
+bun run deploy --secrets-file .env[.prod]
 ```
-
-Before deploying, configure the Worker and D1 binding in `cloudflare.config.ts`, and set the required Cloudflare secrets and environment values.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+This project is open source and available under the [MIT License](./LICENSE).

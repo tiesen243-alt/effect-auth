@@ -52,23 +52,22 @@ export const IndexPage = Html.component({
       UserLoadFailed: ($) => $.model,
     },
     view: (h, model) =>
-      h.main
-        .class(cn('container flex flex-1 flex-col gap-4 py-4'))
-        .children(
-          Typography(h, { variant: 'h1' }).children(
-            model.user ? `Hello, ${model.user.username}` : 'Loading...'
-          ),
-          h.div
-            .class('flex items-center gap-4')
-            .children(
-              Button(h, { onPress: IndexMessage.Increment() }).children(
-                'Increment'
-              ),
-              Typography(h).children(String(model.count)),
-              Button(h, { onPress: IndexMessage.Decrement() }).children(
-                'Decrement'
-              )
-            )
+      h.main.class(cn('container flex flex-1 flex-col gap-4 py-4')).children(
+        Typography(h, { variant: 'h1' }).children(
+          model.user ? `Hello, ${model.user.username}` : 'Loading...'
         ),
+
+        h.div.class('flex items-center gap-4').children(
+          Button(h, {
+            onPress: IndexMessage.Increment(),
+          }).children('Increment'),
+
+          Typography(h).children(String(model.count)),
+
+          Button(h, {
+            onPress: IndexMessage.Decrement(),
+          }).children('Decrement')
+        )
+      ),
   })
   .pipe(Component.provide(LoadCurrentUser.layer))
