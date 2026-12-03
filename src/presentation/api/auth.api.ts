@@ -1,17 +1,17 @@
 import * as HttpApiEndpoint from 'effect/http-api/HttpApiEndpoint'
 import * as HttpApiGroup from 'effect/http-api/HttpApiGroup'
 
-import { LoginDto } from '@/application/dtos/login.dto'
-import { RefreshDto } from '@/application/dtos/refresh.dto'
-import { RegisterDto } from '@/application/dtos/register.dto'
-import { VerifyEmailDto } from '@/application/dtos/verify-email.dto'
-import { WhoamiDto } from '@/application/dtos/whoami.dto'
+import { LoginDto } from '@/application/dtos/auth/login.dto'
+import { RefreshDto } from '@/application/dtos/auth/refresh.dto'
+import { RegisterDto } from '@/application/dtos/auth/register.dto'
+import { VerifyEmailDto } from '@/application/dtos/auth/verify-email.dto'
+import { WhoamiDto } from '@/application/dtos/auth/whoami.dto'
 import {
   InvalidVerificationToken,
   Unauthorized,
   UserAlreadyExits,
-} from '@/domain/auth.error'
-import { AuthMiddleware } from '@/presentation/middlewares/auth.middleware'
+} from '@/domain/errors/auth.error'
+import { AuthMiddleware } from '@/presentation/http/middleware/auth.middleware'
 
 export class AuthApi extends HttpApiGroup.make('auth')
   .add(

@@ -1,6 +1,6 @@
 import * as Schema from 'effect/Schema'
 
-import { User } from '@/domain/user.entity'
+import { User } from '@/domain/entities/user.entity'
 
 export const AccessTokenClaims = Schema.Struct({
   sub: User.fields.id,

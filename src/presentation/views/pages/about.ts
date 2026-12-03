@@ -2,7 +2,7 @@ import * as Schema from 'effect/Schema'
 import * as Html from 'effect/ui/html/Html'
 
 export const AboutPage = Html.component({
-  name: 'presentation/views/pages/HomePage',
+  name: 'presentation/views/pages/AboutPage',
   model: Schema.Void,
   message: Schema.Void,
 }).make({

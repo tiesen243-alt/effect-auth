@@ -10,6 +10,7 @@ import * as BrowserRouter from 'effect/ui/html/BrowserRouter'
 import * as HtmlHydrate from 'effect/ui/html/HtmlHydrate'
 import * as Router from 'effect/ui/Router'
 
+import { ApiClient } from '@/presentation/api/index.client'
 import { App } from '@/presentation/views/app'
 import { AppRoute } from '@/presentation/views/routes'
 
@@ -20,7 +21,7 @@ const Main = HtmlHydrate.hydrate(
   document.getElementById('root')!,
   state as State
 ).pipe(
-  Layer.provide(BrowserRouter.layer({ routes: AppRoute })),
+  Layer.provide([BrowserRouter.layer({ routes: AppRoute }), ApiClient.layer]),
   Layer.provide([FetchHttpClient.layer, AtomRegistry.layer]),
   Layer.provide(
     Layer.succeed(FetchHttpClient.RequestInit, { credentials: 'include' })

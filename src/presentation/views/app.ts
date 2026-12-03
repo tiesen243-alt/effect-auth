@@ -3,6 +3,7 @@ import * as Schema from 'effect/Schema'
 import * as Head from 'effect/ui/Head'
 import * as Html from 'effect/ui/html/Html'
 import * as HtmlHead from 'effect/ui/html/HtmlHead'
+import * as HtmlServer from 'effect/ui/html/HtmlServer'
 import { NavigationLinks } from 'effect/ui/kit'
 import * as Router from 'effect/ui/Router'
 import * as UiSchema from 'effect/ui/UiSchema'
@@ -49,7 +50,9 @@ export const App = AppDef.make({
   ],
 
   head: ({ model }) => [
+    HtmlHead.lang('en'),
     Head.title(AppTitle(model.route)),
+
     HtmlHead.link({ rel: 'preconnect', href: 'https://fonts.googleapis.com' }),
     HtmlHead.link({ rel: 'preconnect', href: 'https://fonts.gstatic.com' }),
     HtmlHead.link({
@@ -124,3 +127,29 @@ export const App = AppDef.make({
         )
     ),
 })
+
+export function document(
+  page: HtmlServer.Rendered<typeof App.model.Type>
+): string {
+  const clientEntry = import.meta.env.DEV
+    ? '/src/presentation/views/app.client.ts'
+    : '/client.js'
+
+  return /* HTML */ `
+    <!DOCTYPE html>
+    <html ${page.htmlAttributes}>
+      <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        ${page.head}
+      </head>
+      <body id="root" ${page.bodyAttributes}>
+        ${page.html}
+        <script type="application/json" id="state">
+          ${HtmlServer.serializeState(page.state)}
+        </script>
+        <script type="module" src="${clientEntry}"></script>
+      </body>
+    </html>
+  `
+}

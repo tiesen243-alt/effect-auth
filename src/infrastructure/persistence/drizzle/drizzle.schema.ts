@@ -8,13 +8,13 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
 
-import type { RecoveryCodeId } from '@/domain/recovery-code.entity'
-import type { SessionId } from '@/domain/session.entity'
-import type { UserId } from '@/domain/user.entity'
-import type { VerificationId } from '@/domain/verification.entity'
+import type { RecoveryCodeId } from '@/domain/entities/recovery-code.entity'
+import type { SessionId } from '@/domain/entities/session.entity'
+import type { UserId } from '@/domain/entities/user.entity'
+import type { VerificationId } from '@/domain/entities/verification.entity'
 
-import { userRoles, userStatuses } from '@/domain/user.entity'
-import { verificationTypes } from '@/domain/verification.entity'
+import { userRoles, userStatuses } from '@/domain/entities/user.entity'
+import { verificationTypes } from '@/domain/entities/verification.entity'
 
 /*****************************
  * ENUMS

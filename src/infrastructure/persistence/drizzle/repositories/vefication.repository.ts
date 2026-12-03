@@ -2,9 +2,9 @@ import { eq } from 'drizzle-orm'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 
-import { VerificationRepository } from '@/application/ports/verification.repository'
-import { User } from '@/domain/user.entity'
-import { Verification } from '@/domain/verification.entity'
+import { VerificationRepository } from '@/application/ports/repositories/verification.repository'
+import { User } from '@/domain/entities/user.entity'
+import { Verification } from '@/domain/entities/verification.entity'
 import { Drizzle } from '@/infrastructure/persistence/drizzle/drizzle.client'
 import {
   users,

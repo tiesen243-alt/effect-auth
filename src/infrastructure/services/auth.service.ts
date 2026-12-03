@@ -6,12 +6,12 @@ import * as Jwt from 'effect/jose/Jwt'
 import * as Layer from 'effect/Layer'
 import * as Redacted from 'effect/Redacted'
 
-import type { SessionId } from '@/domain/session.entity'
+import type { SessionId } from '@/domain/entities/session.entity'
 
-import { AuthService } from '@/application/ports/auth.service'
-import { SessionRepository } from '@/application/ports/session.repository'
-import { Unauthorized } from '@/domain/auth.error'
-import { Session } from '@/domain/session.entity'
+import { SessionRepository } from '@/application/ports/repositories/session.repository'
+import { AuthService } from '@/application/ports/services/auth.service'
+import { Session } from '@/domain/entities/session.entity'
+import { Unauthorized } from '@/domain/errors/auth.error'
 import { AccessTokenClaims } from '@/domain/types'
 import {
   constantTimeEqual,
@@ -27,9 +27,11 @@ export const authService = Layer.effect(
     const privateKey = yield* Jwk.importPkcs8(
       Redacted.make(env.PRIVATE_KEY_PEM),
       'EdDSA'
-    )
+    ).pipe(Effect.orDie)
 
-    const publicKey = yield* Jwk.importSpki(env.PUBLIC_KEY_PEM, 'EdDSA')
+    const publicKey = yield* Jwk.importSpki(env.PUBLIC_KEY_PEM, 'EdDSA').pipe(
+      Effect.orDie
+    )
 
     return AuthService.of({
       createAccessToken: Effect.fn(function* ({ userId, userRole }) {

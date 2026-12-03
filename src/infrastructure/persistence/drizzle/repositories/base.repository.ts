@@ -5,7 +5,7 @@ import type { AnySQLiteTable, SQLiteText } from 'drizzle-orm/sqlite-core'
 import * as orm from 'drizzle-orm'
 import * as Effect from 'effect/Effect'
 
-import type { IBaseRepository } from '@/application/ports/base.repository'
+import type { IBaseRepository } from '@/application/ports/repositories/base.repository'
 
 import { Drizzle } from '@/infrastructure/persistence/drizzle/drizzle.client'
 

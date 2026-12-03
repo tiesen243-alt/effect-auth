@@ -2,9 +2,9 @@ import { eq } from 'drizzle-orm'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 
-import { SessionRepository } from '@/application/ports/session.repository'
-import { Session } from '@/domain/session.entity'
-import { User } from '@/domain/user.entity'
+import { SessionRepository } from '@/application/ports/repositories/session.repository'
+import { Session } from '@/domain/entities/session.entity'
+import { User } from '@/domain/entities/user.entity'
 import { Drizzle } from '@/infrastructure/persistence/drizzle/drizzle.client'
 import {
   sessions,

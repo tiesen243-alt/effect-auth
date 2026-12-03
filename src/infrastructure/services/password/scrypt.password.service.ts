@@ -5,7 +5,7 @@ import * as Hex from 'effect/encoding/Hex'
 import * as Layer from 'effect/Layer'
 import { scrypt } from 'node:crypto'
 
-import { PasswordService } from '@/application/ports/password.service'
+import { PasswordService } from '@/application/ports/services/password.service'
 import { constantTimeEqual } from '@/shared/crypto'
 
 export const scryptPasswordService = ({

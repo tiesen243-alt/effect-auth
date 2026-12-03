@@ -2,8 +2,8 @@ import { eq } from 'drizzle-orm'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 
-import { AccountRepository } from '@/application/ports/account.repository'
-import { User } from '@/domain/user.entity'
+import { AccountRepository } from '@/application/ports/repositories/account.repository'
+import { User } from '@/domain/entities/user.entity'
 import { Drizzle } from '@/infrastructure/persistence/drizzle/drizzle.client'
 import {
   accounts,
