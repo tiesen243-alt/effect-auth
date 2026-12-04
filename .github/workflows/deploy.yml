@@ -65,105 +65,18 @@ jobs:
       - name: Install cf CLI
         run: bun install --global cf@latest
 
-      - name: Read Worker name
-        id: worker
-        shell: bash
-        run: |
-          node <<'NODE' >> "$GITHUB_OUTPUT"
-          const fs = require('node:fs')
-
-          const config = fs.readFileSync('cloudflare.config.ts', 'utf8')
-
-          const match = config.match(
-            /worker\s*:\s*\{\s*name\s*:\s*['"]([^'"]+)['"]/
-          )
-
-          if (!match) {
-            throw new Error(
-              'Cannot find worker.name in cloudflare.config.ts'
-            )
-          }
-
-          console.log(`name=${match[1]}`)
-          NODE
-
       - name: Deploy Preview
         id: deploy
-        shell: bash
         env:
-          WORKER_NAME: ${{ steps.worker.outputs.name }}
           PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
+        shell: bash
         run: |
           set -euo pipefail
 
-          OUTPUT_FILE="$(mktemp)"
-
           cf previews deploy \
-            --preview-name "$PREVIEW_NAME" \
-            2>&1 | tee "$OUTPUT_FILE"
+            --preview-name "$PREVIEW_NAME"
 
-          node - "$OUTPUT_FILE" >> "$GITHUB_OUTPUT" <<'NODE'
-          const fs = require('node:fs')
-
-          const output = fs.readFileSync(process.argv[2], 'utf8')
-
-          const marker = output.search(/"type"\s*:\s*"preview"/)
-
-          if (marker < 0) {
-            throw new Error('Preview deployment JSON not found')
-          }
-
-          const start = output.lastIndexOf('{', marker)
-
-          let depth = 0
-          let inString = false
-          let escaped = false
-          let end = -1
-
-          for (let i = start; i < output.length; i++) {
-            const char = output[i]
-
-            if (inString) {
-              if (escaped) {
-                escaped = false
-              } else if (char === '\\') {
-                escaped = true
-              } else if (char === '"') {
-                inString = false
-              }
-
-              continue
-            }
-
-            if (char === '"') {
-              inString = true
-            } else if (char === '{') {
-              depth++
-            } else if (char === '}') {
-              depth--
-
-              if (depth === 0) {
-                end = i
-                break
-              }
-            }
-          }
-
-          if (end < 0) {
-            throw new Error('Cannot parse Preview deployment JSON')
-          }
-
-          const result = JSON.parse(output.slice(start, end + 1))
-          const url = result.preview_urls?.[0]
-
-          if (!url) {
-            throw new Error('Preview URL not found in deployment output')
-          }
-
-          console.log(`url=${url}`)
-          NODE
-
-          rm -f "$OUTPUT_FILE"
+          echo "url=https://${PREVIEW_NAME}-${VITE_APP_URL}" >> "$GITHUB_OUTPUT"
 
       - name: Create or update Preview comment
         uses: actions/github-script@v9
@@ -174,13 +87,18 @@ jobs:
           script: |
             const marker = '<!-- cloudflare-preview -->'
 
+            const sha = context.sha
+            const shortSha = sha.slice(0, 7)
+            const commitUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/commit/${sha}`
+
             const body = [
               marker,
               '### Cloudflare Preview',
               '',
-              `**Status:** Deployed`,
+              '**Status:** Deployed',
               `**Preview:** ${process.env.PREVIEW_URL}`,
               `**Name:** \`${process.env.PREVIEW_NAME}\``,
+              `**Commit:** [\`${shortSha}\`](${commitUrl})`,
               '',
               '_This comment is automatically updated by GitHub Actions._'
             ].join('\n')
@@ -297,12 +215,17 @@ jobs:
             const marker = '<!-- cloudflare-preview -->'
             const success = process.env.CLEANUP_OUTCOME === 'success'
 
+            const sha = context.sha
+            const shortSha = sha.slice(0, 7)
+            const commitUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/commit/${sha}`
+
             const body = [
               marker,
               '### Cloudflare Preview',
               '',
               `**Status:** ${success ? 'Destroyed' : 'Cleanup failed'}`,
               `**Name:** \`${process.env.PREVIEW_NAME}\``,
+              `**Commit:** [\`${shortSha}\`](${commitUrl})`,
               '',
               success
                 ? '_Preview environment has been deleted._'
@@ -437,36 +360,6 @@ jobs:
               description: 'Production deployment in progress'
             })
 
-      - name: Deploy production
-        id: deploy
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          OUTPUT_FILE="$(mktemp)"
-
-          cf deploy 2>&1 | tee "$OUTPUT_FILE"
-
-          node - "$OUTPUT_FILE" >> "$GITHUB_OUTPUT" <<'NODE'
-          const fs = require('node:fs')
-
-          const output = fs.readFileSync(process.argv[2], 'utf8')
-
-          const match = output.match(
-            /Deployed .* triggers[^\n]*\n\s*(https:\/\/[^\s]+)/ 
-          )
-
-          if (!match) {
-            throw new Error(
-              'Cannot extract production URL from cf deploy output'
-            )
-          }
-
-          console.log(`url=${match[1]}`)
-          NODE
-
-          rm -f "$OUTPUT_FILE"
-
       - name: Upload production secrets
         id: secrets
         env:
@@ -499,6 +392,16 @@ jobs:
 
           put_secret EMAIL_FROM "$EMAIL_FROM"
           put_secret RESEND_API_KEY "$RESEND_API_KEY"
+
+      - name: Deploy production
+        id: deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          cf deploy
+
+          echo "url=https://${VITE_APP_URL}" >> "$GITHUB_OUTPUT"
 
       - name: Update GitHub Deployment status
         if: always() && steps.github_deployment.outputs.deployment_id != ''
