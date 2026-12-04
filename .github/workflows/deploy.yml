@@ -72,9 +72,49 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          umask 077
+
+          bun -e '
+            import { writeFileSync } from "node:fs"
+
+            const keys = [
+              "VITE_APP_NAME",
+              "VITE_APP_URL",
+              "CORS_ORIGIN",
+              "PRIVATE_KEY_PEM",
+              "PUBLIC_KEY_PEM",
+              "EMAIL_FROM",
+              "RESEND_API_KEY"
+            ]
+
+            const lines = keys.map((key) => {
+              let value = process.env[key]
+
+              if (!value) {
+                throw new Error(`Missing secret: ${key}`)
+              }
+
+              // Normalize PEM newlines
+              if (key.endsWith("_PEM")) {
+                value = value
+                  .replace(/\\n/g, "\n")
+                  .replace(/\r\n/g, "\n")
+                  .trim()
+              }
+
+              return `${key}=${JSON.stringify(value)}`
+            })
+
+            writeFileSync(".env", lines.join("\n") + "\n", {
+              mode: 0o600
+            })
+          '
+
+          trap 'rm -f .env' EXIT
 
           cf previews deploy \
-            --preview-name "$PREVIEW_NAME"
+            --preview-name "$PREVIEW_NAME" \
+            --secrets-file .env
 
           echo "url=https://${PREVIEW_NAME}-${VITE_APP_URL}" >> "$GITHUB_OUTPUT"
 
@@ -175,23 +215,27 @@ jobs:
         id: worker
         shell: bash
         run: |
-          node <<'NODE' >> "$GITHUB_OUTPUT"
-          const fs = require('node:fs')
+          set -euo pipefail
 
-          const config = fs.readFileSync('cloudflare.config.ts', 'utf8')
+          WORKER_NAME="$(bun -e '
+            import { readFileSync } from "node:fs"
 
-          const match = config.match(
-            /worker\s*:\s*\{\s*name\s*:\s*['"]([^'"]+)['"]/
-          )
+            const config = readFileSync("cloudflare.config.ts", "utf8")
 
-          if (!match) {
-            throw new Error(
-              'Cannot find worker.name in cloudflare.config.ts'
+            const match = config.match(
+              /worker\s*:\s*\{\s*name\s*:\s*["\x27]([^"\x27]+)["\x27]/
             )
-          }
 
-          console.log(`name=${match[1]}`)
-          NODE
+            if (!match) {
+              throw new Error(
+                "Cannot find worker.name in cloudflare.config.ts"
+              )
+            }
+
+            console.log(match[1])
+          ')"
+
+          echo "name=$WORKER_NAME" >> "$GITHUB_OUTPUT"
 
       - name: Delete Preview
         id: cleanup
@@ -310,28 +354,6 @@ jobs:
       - name: Install cf CLI
         run: bun install --global cf@latest
 
-      - name: Read Worker name
-        id: worker
-        shell: bash
-        run: |
-          node <<'NODE' >> "$GITHUB_OUTPUT"
-          const fs = require('node:fs')
-
-          const config = fs.readFileSync('cloudflare.config.ts', 'utf8')
-
-          const match = config.match(
-            /worker\s*:\s*\{\s*name\s*:\s*['"]([^'"]+)['"]/
-          )
-
-          if (!match) {
-            throw new Error(
-              'Cannot find worker.name in cloudflare.config.ts'
-            )
-          }
-
-          console.log(`name=${match[1]}`)
-          NODE
-
       - name: Create GitHub Deployment
         id: github_deployment
         uses: actions/github-script@v9
@@ -360,46 +382,52 @@ jobs:
               description: 'Production deployment in progress'
             })
 
-      - name: Upload production secrets
-        id: secrets
-        env:
-          WORKER_NAME: ${{ steps.worker.outputs.name }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          put_secret() {
-            local name="$1"
-            local value="$2"
-
-            if [ -z "$value" ]; then
-              echo "Missing secret: $name"
-              return 1
-            fi
-
-            printf '%s' "$value" |
-              cf workers secrets update "$name" \
-                --worker "$WORKER_NAME" \
-                --type secret_text
-          }
-
-          put_secret VITE_APP_NAME "$VITE_APP_NAME"
-          put_secret VITE_APP_URL "$VITE_APP_URL"
-          put_secret CORS_ORIGIN "$CORS_ORIGIN"
-
-          put_secret PRIVATE_KEY_PEM "$PRIVATE_KEY_PEM"
-          put_secret PUBLIC_KEY_PEM "$PUBLIC_KEY_PEM"
-
-          put_secret EMAIL_FROM "$EMAIL_FROM"
-          put_secret RESEND_API_KEY "$RESEND_API_KEY"
-
       - name: Deploy production
         id: deploy
         shell: bash
         run: |
           set -euo pipefail
+          umask 077
 
-          cf deploy
+          bun -e '
+            import { writeFileSync } from "node:fs"
+
+            const keys = [
+              "VITE_APP_NAME",
+              "VITE_APP_URL",
+              "CORS_ORIGIN",
+              "PRIVATE_KEY_PEM",
+              "PUBLIC_KEY_PEM",
+              "EMAIL_FROM",
+              "RESEND_API_KEY"
+            ]
+
+            const lines = keys.map((key) => {
+              let value = process.env[key]
+
+              if (!value) {
+                throw new Error(`Missing secret: ${key}`)
+              }
+
+              // Normalize PEM newlines
+              if (key.endsWith("_PEM")) {
+                value = value
+                  .replace(/\\n/g, "\n")
+                  .replace(/\r\n/g, "\n")
+                  .trim()
+              }
+
+              return `${key}=${JSON.stringify(value)}`
+            })
+
+            writeFileSync(".env", lines.join("\n") + "\n", {
+              mode: 0o600
+            })
+          '
+
+          trap 'rm -f .env' EXIT
+
+          cf deploy --secrets-file .env
 
           echo "url=https://${VITE_APP_URL}" >> "$GITHUB_OUTPUT"
 

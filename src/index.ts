@@ -84,7 +84,9 @@ if (globalForHmr.__EFFECT_DISPOSE__) {
   globalForHmr.__EFFECT_DISPOSE__ = undefined
 }
 
-const { handler, dispose } = HttpRouter.toWebHandler(routes)
+const { handler, dispose } = HttpRouter.toWebHandler(routes, {
+  disableLogger: import.meta.env.PROD,
+})
 globalForHmr.__EFFECT_DISPOSE__ = dispose
 
 export default {
