@@ -60,7 +60,7 @@ export class AuthApi extends HttpApiGroup.make('auth')
     HttpApiEndpoint.post('resend-verify-email', '/verify-email/resend', {
       payload: ResendVerifyEmailDto.Input,
       success: ResendVerifyEmailDto,
-      error: [EmailSendError],
+      error: [EmailSendError, InvalidChallengeToken],
     })
   )
 
