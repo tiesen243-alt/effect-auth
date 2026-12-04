@@ -23,6 +23,7 @@ jobs:
     name: Deploy Preview
 
     if: >
+      github.repository == 'tiesen243-alt/effect-auth' &&
       github.event_name == 'pull_request' &&
       github.event.action != 'closed' &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -177,6 +178,7 @@ jobs:
     name: Delete Preview
 
     if: >
+      github.repository == 'tiesen243-alt/effect-auth' &&
       github.event_name == 'pull_request' &&
       github.event.action == 'closed' &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -314,6 +316,7 @@ jobs:
     name: Deploy Production
 
     if: >
+      github.repository == 'tiesen243-alt/effect-auth' &&
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main'
 

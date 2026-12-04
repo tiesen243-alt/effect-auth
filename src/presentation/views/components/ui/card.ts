@@ -20,7 +20,7 @@ function Card<Msg, R = never>(
     readonly element?: CardElement<Msg, R> | undefined
     readonly size?: 'default' | 'sm'
     readonly className?: string
-  }
+  } = {}
 ): CardElement<Msg, R> {
   const element: CardElement<Msg, R> = options.element ?? h.div
 
@@ -45,7 +45,7 @@ function CardHeader<Msg, R = never>(
   }: {
     readonly element?: CardElement<Msg, R> | undefined
     readonly className?: string
-  }
+  } = {}
 ): CardElement<Msg, R> {
   const element: CardElement<Msg, R> = options.element ?? h.div
 
@@ -69,7 +69,7 @@ function CardTitle<Msg, R = never>(
   }: {
     readonly element?: CardElement<Msg, R> | undefined
     readonly className?: string
-  }
+  } = {}
 ): CardElement<Msg, R> {
   const element: CardElement<Msg, R> = options.element ?? h.div
 
@@ -93,7 +93,7 @@ function CardDescription<Msg, R = never>(
   }: {
     readonly element?: CardElement<Msg, R> | undefined
     readonly className?: string
-  }
+  } = {}
 ): CardElement<Msg, R> {
   const element: CardElement<Msg, R> = options.element ?? h.div
 
@@ -112,7 +112,7 @@ function CardAction<Msg, R = never>(
   }: {
     readonly element?: CardElement<Msg, R> | undefined
     readonly className?: string
-  }
+  } = {}
 ): CardElement<Msg, R> {
   const element: CardElement<Msg, R> = options.element ?? h.div
 
@@ -136,7 +136,7 @@ function CardContent<Msg, R = never>(
   }: {
     readonly element?: CardElement<Msg, R> | undefined
     readonly className?: string
-  }
+  } = {}
 ): CardElement<Msg, R> {
   const element: CardElement<Msg, R> = options.element ?? h.div
 
@@ -153,7 +153,7 @@ function CardFooter<Msg, R = never>(
   }: {
     readonly element?: CardElement<Msg, R> | undefined
     readonly className?: string
-  }
+  } = {}
 ): CardElement<Msg, R> {
   const element: CardElement<Msg, R> = options.element ?? h.div
 

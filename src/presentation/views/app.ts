@@ -21,6 +21,7 @@ import { IndexPage } from '@/presentation/views/pages/_index'
 import { LoginForm } from '@/presentation/views/pages/auth/login'
 import { RegisterForm } from '@/presentation/views/pages/auth/register'
 import { VerifyForm } from '@/presentation/views/pages/auth/verify'
+import { DashboardIndexPage } from '@/presentation/views/pages/dashboard/_index'
 import {
   AppRoute,
   GuestRoute,
@@ -271,13 +272,9 @@ const AppNoDeps = Html.component({
           PrivateLayout(h, { route, session }).children(
             PrivateRoute.match(route, {
               Dashboard: (r) =>
-                IndexPage(h, {
+                DashboardIndexPage(h, {
                   key: AppRoute.printPath(r),
-                }),
-
-              Account: (r) =>
-                IndexPage(h, {
-                  key: AppRoute.printPath(r),
+                  props: { session },
                 }),
             })
           ),
@@ -305,7 +302,7 @@ const AppNoDeps = Html.component({
 // The app with dependencies
 // ---------------------------------------------------------------------------
 
-export const App = AppNoDeps.pipe(Component.provide(CheckSession.layer))
+export const App = Component.provide(AppNoDeps, CheckSession.layer)
 
 // ---------------------------------------------------------------------------
 // The HTML document

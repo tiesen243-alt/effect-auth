@@ -9,4 +9,5 @@ export const PrivateLayout = <M>(
     readonly route: PrivateRoute
     readonly session: SessionWithUser['user']
   }
-) => h.main.class('flex-1')
+) =>
+  h.main.class('min-h-[calc(100dvh-4rem)] flex items-center justify-center p-4')

@@ -91,11 +91,11 @@ const LoginFormMessage = UiSchema.TaggedEnum({
   },
 })
 
-export const LoginFormEvents = UiSchema.TaggedEnum({
+const LoginFormEvents = UiSchema.TaggedEnum({
   LoggedIn: { session: SessionWithUser.fields.user },
 })
 
-export class Login extends Command.Service<Login>()(
+class Login extends Command.Service<Login>()(
   'presentation/views/pages/auth/Login',
   {
     args: {
@@ -108,7 +108,6 @@ export class Login extends Command.Service<Login>()(
   public static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const apiClient = yield* ApiClient
-
       return (payload) =>
         apiClient.auth.login({ payload }).pipe(
           Effect.flatMap(() => apiClient.auth.whoami()),
@@ -270,4 +269,4 @@ const LoginFormNoDeps = Html.component({
   },
 })
 
-export const LoginForm = LoginFormNoDeps.pipe(Component.provide(Login.layer))
+export const LoginForm = Component.provide(LoginFormNoDeps, Login.layer)

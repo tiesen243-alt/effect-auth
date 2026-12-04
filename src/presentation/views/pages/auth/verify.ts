@@ -140,22 +140,25 @@ const VerifyFormNoDeps = Html.component({
   },
 
   view: (h, model) =>
-    h.form
-      .attr('novalidate', '')
-      .on('submit', VerifyFormMessage.SubmittedForm())
-      .children(
-        FieldSet(h).children(
-          FieldLegend(h).children('Verify your email'),
-          FieldDescription(h).children(
-            'You’re one step away! Verify your email address to complete your account setup.'
-          ),
-          FieldGroup(h).children(
-            Button(h, {
-              props: { type: 'submit', disabled: model.submitting },
-            }).children(model.submitting ? 'Verifying...' : 'Verify')
+    h.main.class('flex flex-1 items-center justify-center').children(
+      h.form
+        .attr('novalidate', '')
+        .on('submit', VerifyFormMessage.SubmittedForm())
+        .class('rounded-md border bg-card p-4')
+        .children(
+          FieldSet(h).children(
+            FieldLegend(h).children('Verify your email'),
+            FieldDescription(h).children(
+              'You’re one step away! Verify your email address to complete your account setup.'
+            ),
+            FieldGroup(h).children(
+              Button(h, {
+                props: { type: 'submit', disabled: model.submitting },
+              }).children(model.submitting ? 'Verifying...' : 'Verify')
+            )
           )
         )
-      ),
+    ),
 })
 
-export const VerifyForm = VerifyFormNoDeps.pipe(Component.provide(Verify.layer))
+export const VerifyForm = Component.provide(VerifyFormNoDeps, Verify.layer)

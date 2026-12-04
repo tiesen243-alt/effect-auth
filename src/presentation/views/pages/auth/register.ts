@@ -389,6 +389,7 @@ const RegisterFormNoDeps = Html.component({
 // The form with dependencies
 // ---------------------------------------------------------------------------
 
-export const RegisterForm = RegisterFormNoDeps.pipe(
-  Component.provide(Register.layer)
+export const RegisterForm = Component.provide(
+  RegisterFormNoDeps,
+  Register.layer
 )

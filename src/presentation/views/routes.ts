@@ -18,7 +18,6 @@ export const AppRoute = Route.union({
 
   // Private routes
   Dashboard: Route.make('/dashboard'),
-  Account: Route.make('/dashboard/account'),
 })
 export type AppRoute = typeof AppRoute.Type
 
@@ -33,5 +32,5 @@ export const PublicRoute = AppRoute.subset([
 ])
 export type PublicRoute = typeof PublicRoute.Type
 
-export const PrivateRoute = AppRoute.subset(['Dashboard', 'Account'])
+export const PrivateRoute = AppRoute.subset(['Dashboard'])
 export type PrivateRoute = typeof PrivateRoute.Type
