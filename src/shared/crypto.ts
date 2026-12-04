@@ -2,6 +2,7 @@ import * as Digest from 'effect/crypto/Digest'
 import * as SecureRandom from 'effect/crypto/SecureRandom'
 import * as Effect from 'effect/Effect'
 import * as Base64Url from 'effect/encoding/Base64Url'
+import * as Option from 'effect/Option'
 
 const ALPHABET = 'abcdefghijklmnpqrstuvwxyz23456789'
 
@@ -14,16 +15,22 @@ export function constantTimeEqual(a: Uint8Array, b: Uint8Array): boolean {
 }
 
 export const hashSecret = Effect.fn(function* (secret: string) {
-  const crypto = yield* Digest.Digest
+  const digest = yield* Effect.serviceOption(Digest.Digest)
 
   const secretBytes = new TextEncoder().encode(secret)
-  return yield* crypto.digest(Digest.sha256, secretBytes).pipe(Effect.orDie)
+  return yield* Option.match(digest, {
+    onSome: (service) => service.digest(Digest.sha256, secretBytes),
+    onNone: () => Effect.die('Digest is unavailable'),
+  })
 })
 
 export const generateSecureString = Effect.gen(function* () {
-  const crypto = yield* SecureRandom.SecureRandom
+  const secureRandom = yield* Effect.serviceOption(SecureRandom.SecureRandom)
 
-  const bytes = yield* crypto.randomBytes(24).pipe(Effect.orDie)
+  const bytes = yield* Option.match(secureRandom, {
+    onSome: (service) => service.randomBytes(24),
+    onNone: () => Effect.die('SecureRandom is unavailable'),
+  })
 
   let id = ''
   for (const b of bytes) id += ALPHABET[b >> 3] ?? ''
@@ -32,9 +39,12 @@ export const generateSecureString = Effect.gen(function* () {
 })
 
 export const generateStateOrCode = Effect.gen(function* () {
-  const crypto = yield* SecureRandom.SecureRandom
+  const secureRandom = yield* Effect.serviceOption(SecureRandom.SecureRandom)
 
-  const randomValues = yield* crypto.randomBytes(32).pipe(Effect.orDie)
+  const randomValues = yield* Option.match(secureRandom, {
+    onSome: (service) => service.randomBytes(32),
+    onNone: () => Effect.die('SecureRandom is unavailable'),
+  })
 
   return Base64Url.encode(randomValues)
 })
@@ -42,12 +52,15 @@ export const generateStateOrCode = Effect.gen(function* () {
 export const generateCodeChallenge = Effect.fn(function* (
   codeVerifier: string
 ) {
-  const crypto = yield* Digest.Digest
+  const digest = yield* Effect.serviceOption(Digest.Digest)
 
   const encodedVerifier = new TextEncoder().encode(codeVerifier)
-  const digest = yield* crypto
-    .digest(Digest.sha256, encodedVerifier)
-    .pipe(Effect.orDie)
-
-  return Base64Url.encode(digest)
+  return yield* Option.match(digest, {
+    onSome: (service) =>
+      Effect.map(
+        service.digest(Digest.sha256, encodedVerifier),
+        Base64Url.encode
+      ),
+    onNone: () => Effect.die('Digest is unavailable'),
+  })
 })

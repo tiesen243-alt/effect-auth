@@ -2,9 +2,12 @@ import { env } from 'cloudflare:workers'
 import * as Effect from 'effect/Effect'
 import * as HttpClient from 'effect/http/HttpClient'
 import * as HttpClientRequest from 'effect/http/HttpClientRequest'
+import * as HttpClientResponse from 'effect/http/HttpClientResponse'
 import * as Layer from 'effect/Layer'
+import * as Schema from 'effect/Schema'
 
 import { EmailService } from '@/application/ports/services/email.service'
+import { EmailSendError } from '@/domain/errors/email.error'
 
 export const ResendEmailService = Layer.effect(
   EmailService,
@@ -27,16 +30,22 @@ export const ResendEmailService = Layer.effect(
             subject,
             html,
           }),
-          Effect.orDie
+          Effect.mapError(() => new EmailSendError())
         )
 
-        const response = yield* httpClient.execute(request).pipe(Effect.orDie)
-
-        return yield* response.json.pipe(
-          Effect.map(() => true),
-          Effect.catch(() => Effect.succeed(false))
+        const response = yield* httpClient.execute(request).pipe(
+          Effect.timeout('10 seconds'),
+          Effect.flatMap(HttpClientResponse.filterStatusOk),
+          Effect.flatMap(HttpClientResponse.schemaBodyJson(ResendResponse)),
+          Effect.mapError(() => new EmailSendError())
         )
+
+        if (!response.id) return yield* Effect.fail(new EmailSendError())
       }),
     }
   })
 )
+
+const ResendResponse = Schema.Struct({
+  id: Schema.optional(Schema.String),
+})

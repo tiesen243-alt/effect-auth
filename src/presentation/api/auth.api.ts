@@ -13,6 +13,8 @@ import {
   Unauthorized,
   UserAlreadyExits,
 } from '@/domain/errors/auth.error'
+import { InvalidChallengeToken } from '@/domain/errors/challenge.error'
+import { EmailSendError } from '@/domain/errors/email.error'
 import { AuthMiddleware } from '@/presentation/http/middleware/auth.middleware'
 
 export class AuthApi extends HttpApiGroup.make('auth')
@@ -20,7 +22,7 @@ export class AuthApi extends HttpApiGroup.make('auth')
     HttpApiEndpoint.post('login', '/login', {
       payload: LoginDto.Input,
       success: LoginDto,
-      error: [Unauthorized],
+      error: [Unauthorized, InvalidChallengeToken],
     })
   )
 
@@ -42,7 +44,7 @@ export class AuthApi extends HttpApiGroup.make('auth')
     HttpApiEndpoint.post('register', '/register', {
       payload: RegisterDto.Input,
       success: RegisterDto,
-      error: [UserAlreadyExits],
+      error: [UserAlreadyExits, EmailSendError, InvalidChallengeToken],
     })
   )
 
@@ -50,7 +52,7 @@ export class AuthApi extends HttpApiGroup.make('auth')
     HttpApiEndpoint.post('verify-email', '/verify-email', {
       payload: VerifyEmailDto.Input,
       success: VerifyEmailDto,
-      error: [InvalidVerificationToken],
+      error: [InvalidVerificationToken, InvalidChallengeToken],
     })
   )
 
@@ -58,6 +60,7 @@ export class AuthApi extends HttpApiGroup.make('auth')
     HttpApiEndpoint.post('resend-verify-email', '/verify-email/resend', {
       payload: ResendVerifyEmailDto.Input,
       success: ResendVerifyEmailDto,
+      error: [EmailSendError],
     })
   )
 

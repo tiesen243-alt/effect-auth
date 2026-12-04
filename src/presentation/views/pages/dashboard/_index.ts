@@ -3,6 +3,7 @@ import * as Schema from 'effect/Schema'
 import * as Command from 'effect/ui/Command'
 import * as Component from 'effect/ui/Component'
 import * as Html from 'effect/ui/html/Html'
+import { ToastProvider } from 'effect/ui/kit/Toast'
 import * as UiSchema from 'effect/ui/UiSchema'
 import { LogOut, ShieldCheck } from 'lucide'
 
@@ -29,8 +30,13 @@ import { Typography } from '@/presentation/views/components/ui/typography'
 
 const DashboardIndexMessage = UiSchema.TaggedEnum({
   Logout: {},
-  SucceededLogout: {},
-  FailedLogout: { message: Schema.String },
+
+  SucceededLogout: {
+    message: Schema.String,
+  },
+  FailedLogout: {
+    message: Schema.String,
+  },
 })
 
 export const DashboardIndexEvents = UiSchema.TaggedEnum({
@@ -47,7 +53,8 @@ class Logout extends Command.Service<Logout>()(
 
       return () =>
         Effect.match(apiClient.auth.logout(), {
-          onSuccess: () => DashboardIndexMessage.SucceededLogout(),
+          onSuccess: ({ message }) =>
+            DashboardIndexMessage.SucceededLogout({ message }),
           onFailure: ({ message }) =>
             DashboardIndexMessage.FailedLogout({ message }),
         })
@@ -83,17 +90,19 @@ const DashboardIndexPageNoDeps = Html.component({
         ? $.model
         : $.set({ loggingOut: true, message: undefined }).run(Logout.make()),
 
-    SucceededLogout: ($) => {
-      console.log('success')
-      return $.evolve({ loggingOut: false }).emit(
-        DashboardIndexEvents.LoggedOut()
-      )
-    },
+    SucceededLogout: ($, { message }) =>
+      $.evolve({ loggingOut: false })
+        .emit(DashboardIndexEvents.LoggedOut())
+        .send(ToastProvider, {
+          _tag: 'RequestedAdd',
+          toast: { id: 'logout-success', type: 'success', title: message },
+        }),
 
-    FailedLogout: ($, { message }) => {
-      console.log('errro')
-      return $.evolve({ loggingOut: false, message })
-    },
+    FailedLogout: ($, { message }) =>
+      $.evolve({ loggingOut: false, message }).send(ToastProvider, {
+        _tag: 'RequestedAdd',
+        toast: { id: 'logout-failed', type: 'error', title: message },
+      }),
   },
 
   view: (h, model) =>

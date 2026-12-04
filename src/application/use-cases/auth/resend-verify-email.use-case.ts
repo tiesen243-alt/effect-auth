@@ -8,8 +8,11 @@ import * as Base64Url from 'effect/encoding/Base64Url'
 import * as Layer from 'effect/Layer'
 
 import type { ResendVerifyEmailDto } from '@/application/dtos/auth/resend-verify-email.dto'
+import type { InvalidChallengeToken } from '@/domain/errors/challenge.error'
+import type { EmailSendError } from '@/domain/errors/email.error'
 
 import { VerificationRepository } from '@/application/ports/repositories/verification.repository'
+import { ChallengeService } from '@/application/ports/services/challenge.service'
 import { EmailService } from '@/application/ports/services/email.service'
 import { getBaseUrl } from '@/shared/utils'
 
@@ -18,12 +21,16 @@ export class ResendVerifyEmailUseCase extends Context.Service<
   {
     readonly execute: (
       input: ResendVerifyEmailDto.Input
-    ) => Effect.Effect<ResendVerifyEmailDto.Output>
+    ) => Effect.Effect<
+      ResendVerifyEmailDto.Output,
+      InvalidChallengeToken | EmailSendError
+    >
   }
 >()('application/use-cases/auth/ResendVerifyEmailUseCase', {
   make: Effect.gen(function* () {
     const verificationRepository = yield* VerificationRepository
 
+    const challengeService = yield* ChallengeService
     const emailService = yield* EmailService
 
     const secureRandom = yield* SecureRandom.SecureRandom
@@ -32,6 +39,8 @@ export class ResendVerifyEmailUseCase extends Context.Service<
     return {
       execute: Effect.fn(function* (input) {
         const { email } = input
+
+        yield* challengeService.verify(input.challenge)
 
         const result = yield* verificationRepository.findByEmail(email)
         if (!result) return null

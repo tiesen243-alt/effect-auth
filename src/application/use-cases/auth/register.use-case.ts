@@ -8,10 +8,13 @@ import * as Base64Url from 'effect/encoding/Base64Url'
 import * as Layer from 'effect/Layer'
 
 import type { RegisterDto } from '@/application/dtos/auth/register.dto'
+import type { InvalidChallengeToken } from '@/domain/errors/challenge.error'
+import type { EmailSendError } from '@/domain/errors/email.error'
 
 import { AccountRepository } from '@/application/ports/repositories/account.repository'
 import { UserRepository } from '@/application/ports/repositories/user.repository'
 import { VerificationRepository } from '@/application/ports/repositories/verification.repository'
+import { ChallengeService } from '@/application/ports/services/challenge.service'
 import { EmailService } from '@/application/ports/services/email.service'
 import { PasswordService } from '@/application/ports/services/password.service'
 import { Account } from '@/domain/entities/account.entity'
@@ -26,7 +29,10 @@ export class RegisterUseCase extends Context.Service<
   {
     readonly execute: (
       input: RegisterDto.Input
-    ) => Effect.Effect<RegisterDto.Output, UserAlreadyExits, Digest.Digest>
+    ) => Effect.Effect<
+      RegisterDto.Output,
+      InvalidChallengeToken | UserAlreadyExits | EmailSendError
+    >
   }
 >()('application/use-cases/auth/RegisterUseCase', {
   make: Effect.gen(function* () {
@@ -34,6 +40,7 @@ export class RegisterUseCase extends Context.Service<
     const userRepository = yield* UserRepository
     const verificationRepository = yield* VerificationRepository
 
+    const challengeService = yield* ChallengeService
     const passwordService = yield* PasswordService
     const emailService = yield* EmailService
 
@@ -43,6 +50,8 @@ export class RegisterUseCase extends Context.Service<
     return {
       execute: Effect.fn(function* (input) {
         const { email, username } = input
+
+        yield* challengeService.verify(input.challenge, 'register')
 
         const [user] = yield* userRepository.findMany({
           where: { email: { eq: email }, username },

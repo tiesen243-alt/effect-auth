@@ -26,6 +26,9 @@ export default {
 
       EMAIL_FROM: bindings.secret(),
       RESEND_API_KEY: bindings.secret(),
+
+      TURNSTILE_SECRET_KEY: bindings.secret(),
+      VITE_TURNSTILE_SITE_KEY: bindings.secret(),
     },
   },
 } satisfies CloudflareConfig

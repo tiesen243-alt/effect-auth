@@ -16,6 +16,7 @@ export namespace RegisterDto {
     username: Schema.String,
     email: Email,
     password: Schema.Redacted(Password),
+    challenge: Schema.Redacted(Schema.String),
   })
   export type Input = typeof Input.Type
 

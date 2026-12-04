@@ -8,7 +8,10 @@ export class ResendVerifyEmailDto extends ApiResponse<ResendVerifyEmailDto>()(
 ) {}
 
 export namespace ResendVerifyEmailDto {
-  export const Input = Schema.Struct({ email: Email })
+  export const Input = Schema.Struct({
+    email: Email,
+    challenge: Schema.Redacted(Schema.String),
+  })
   export type Input = typeof Input.Type
 
   export const Output = ResendVerifyEmailDto.fields.data

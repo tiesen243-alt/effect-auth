@@ -1,15 +1,13 @@
-import type { Digest } from 'effect/crypto/Digest'
-import type { SecureRandom } from 'effect/crypto/SecureRandom'
-import type { Signature } from 'effect/crypto/Signature'
-
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 
 import type { LoginDto } from '@/application/dtos/auth/login.dto'
+import type { InvalidChallengeToken } from '@/domain/errors/challenge.error'
 
 import { AccountRepository } from '@/application/ports/repositories/account.repository'
 import { AuthService } from '@/application/ports/services/auth.service'
+import { ChallengeService } from '@/application/ports/services/challenge.service'
 import { PasswordService } from '@/application/ports/services/password.service'
 import { Unauthorized } from '@/domain/errors/auth.error'
 
@@ -18,21 +16,20 @@ export class LoginUseCase extends Context.Service<
   {
     readonly execute: (
       input: LoginDto.Input
-    ) => Effect.Effect<
-      LoginDto.Output,
-      Unauthorized,
-      Digest | SecureRandom | Signature
-    >
+    ) => Effect.Effect<LoginDto.Output, InvalidChallengeToken | Unauthorized>
   }
 >()('application/use-cases/auth/LoginUseCase', {
   make: Effect.gen(function* () {
     const accountRepository = yield* AccountRepository
 
-    const authService = yield* AuthService
+    const challengeService = yield* ChallengeService
     const passwordService = yield* PasswordService
+    const authService = yield* AuthService
 
     return {
       execute: Effect.fn(function* (input) {
+        yield* challengeService.verify(input.challenge, 'login')
+
         const result = yield* accountRepository.findWithUser({
           provider: 'credentials',
           email: input.email,

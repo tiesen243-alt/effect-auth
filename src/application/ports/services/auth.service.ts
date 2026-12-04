@@ -1,6 +1,3 @@
-import type { Digest } from 'effect/crypto/Digest'
-import type { SecureRandom } from 'effect/crypto/SecureRandom'
-import type { Signature } from 'effect/crypto/Signature'
 import type { Effect } from 'effect/Effect'
 
 import * as Context from 'effect/Context'
@@ -15,22 +12,18 @@ export class AuthService extends Context.Service<
     readonly createAccessToken: (input: {
       userId: UserId
       userRole: UserRole
-    }) => Effect<string, never, Signature>
+    }) => Effect<string, Unauthorized>
 
     readonly verifyAccessToken: (
       token: string
-    ) => Effect<{ userId: UserId; userRole: UserRole }, Unauthorized, Signature>
+    ) => Effect<{ userId: UserId; userRole: UserRole }, Unauthorized>
 
     readonly createRefreshToken: (
       userId: UserId
-    ) => Effect<
-      { refreshToken: string; expiresAt: Date },
-      never,
-      Digest | SecureRandom
-    >
+    ) => Effect<{ refreshToken: string; expiresAt: Date }>
 
     readonly verifyRefreshToken: (
       token: string
-    ) => Effect<SessionWithUser, Unauthorized, Digest>
+    ) => Effect<SessionWithUser, Unauthorized>
   }
 >()('application/ports/services/AuthService') {}

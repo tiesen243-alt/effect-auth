@@ -5,6 +5,9 @@ import * as Schema from 'effect/Schema'
 import * as Command from 'effect/ui/Command'
 import * as Component from 'effect/ui/Component'
 import * as Html from 'effect/ui/html/Html'
+import { Field } from 'effect/ui/kit/Field'
+import { Fieldset } from 'effect/ui/kit/Fieldset'
+import { ToastProvider } from 'effect/ui/kit/Toast'
 import * as UiSchema from 'effect/ui/UiSchema'
 import * as Validation from 'effect/ui/Validation'
 
@@ -13,29 +16,18 @@ import { SessionWithUser } from '@/domain/types'
 import { ApiClient } from '@/presentation/api/index.client'
 import { Button } from '@/presentation/views/components/ui/button'
 import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldError,
+  FieldRoot,
   FieldGroup,
   FieldLabel,
   FieldLegend,
   FieldSet,
+  FieldDescription,
+  FieldError,
+  FieldContent,
 } from '@/presentation/views/components/ui/field'
 import { Input } from '@/presentation/views/components/ui/input'
 import { AppRoute } from '@/presentation/views/routes'
-
-// ---------------------------------------------------------------------------
-// The service the form calls
-// ---------------------------------------------------------------------------
-
-class LoginRejected extends Schema.TaggedError<LoginRejected>()(
-  'presentation/views/pages/auth/LoginRejected',
-  {
-    field: Schema.Literals(['email', 'password']),
-    message: Schema.String,
-  }
-) {}
+import { RenderTurnstile, TurnstileSubscription } from '@/shared/turnstile'
 
 // ---------------------------------------------------------------------------
 // The rules
@@ -62,6 +54,10 @@ const LoginValidation = Validation.make(
         ),
       ],
     },
+    challenge: {
+      value: Schema.Redacted(Schema.String),
+      required: '',
+    },
   },
   { mode: 'onBlur', errors: 'all' }
 )
@@ -71,7 +67,7 @@ const LoginValidation = Validation.make(
 // ---------------------------------------------------------------------------
 
 const TextFieldName = Schema.Literals(['email'])
-const SecretFieldName = Schema.Literals(['password'])
+const SecretFieldName = Schema.Literals(['password', 'challenge'])
 
 const LoginFormMessage = UiSchema.TaggedEnum({
   UpdatedField: { name: TextFieldName, value: Schema.String },
@@ -84,9 +80,9 @@ const LoginFormMessage = UiSchema.TaggedEnum({
 
   SucceededLogin: {
     session: SessionWithUser.fields.user,
+    message: Schema.String,
   },
   FailedLogin: {
-    field: LoginRejected.fields.field,
     message: Schema.String,
   },
 })
@@ -98,24 +94,21 @@ const LoginFormEvents = UiSchema.TaggedEnum({
 class Login extends Command.Service<Login>()(
   'presentation/views/pages/auth/Login',
   {
-    args: {
-      email: Schema.String,
-      password: Schema.Redacted(Schema.String),
-    },
+    args: LoginDto.Input,
     success: LoginFormMessage,
   }
 ) {
   public static readonly layer = this.toLayer(
     Effect.gen(function* () {
-      const apiClient = yield* ApiClient
+      const api = yield* ApiClient
       return (payload) =>
-        apiClient.auth.login({ payload }).pipe(
-          Effect.flatMap(() => apiClient.auth.whoami()),
+        api.auth.login({ payload }).pipe(
+          Effect.flatMap(() => api.auth.whoami()),
           Effect.match({
-            onSuccess: ({ data }) =>
-              LoginFormMessage.SucceededLogin({ session: data }),
+            onSuccess: ({ data, message }) =>
+              LoginFormMessage.SucceededLogin({ session: data, message }),
             onFailure: ({ message }) =>
-              LoginFormMessage.FailedLogin({ field: 'password', message }),
+              LoginFormMessage.FailedLogin({ message }),
           })
         )
     })
@@ -142,10 +135,16 @@ const LoginFormNoDeps = Html.component({
 
   queries: {},
 }).make({
-  init: () => ({
-    form: LoginValidation.init({ email: '', password: Redacted.make('') }),
-    submitting: false,
-  }),
+  init: ($) =>
+    $.set({
+      form: LoginValidation.init({
+        email: '',
+        password: Redacted.make(''),
+        challenge: Redacted.make(''),
+      }),
+      submitting: false,
+    }).run(RenderTurnstile.make({ action: 'login' })),
+
   update: {
     UpdatedField: ($, { name, value }) =>
       $.model.submitting
@@ -172,101 +171,142 @@ const LoginFormNoDeps = Html.component({
       })
     },
 
-    SucceededLogin: ($, { session }) =>
-      $.evolve({ submitting: false }).emit(
-        LoginFormEvents.LoggedIn({ session })
-      ),
+    SucceededLogin: ($, { session, message }) =>
+      $.evolve({ submitting: false })
+        .emit(LoginFormEvents.LoggedIn({ session }))
+        .send(ToastProvider, {
+          _tag: 'RequestedAdd',
+          toast: { id: 'login-success', type: 'success', title: message },
+        }),
 
-    FailedLogin: ($, { message }) => ({
-      submitting: false,
-      form: LoginValidation.reject($.model.form, { password: [message] }),
-    }),
+    FailedLogin: ($, { message }) =>
+      $.evolve({ submitting: false }).send(ToastProvider, {
+        _tag: 'RequestedAdd',
+        toast: { id: 'login-failed', type: 'error', title: message },
+      }),
   },
+
+  subscriptions: () => [
+    TurnstileSubscription({
+      onSuccess: (token) =>
+        LoginFormMessage.UpdatedSecret({
+          name: 'challenge',
+          value: Redacted.make(token),
+        }),
+      onError: () =>
+        LoginFormMessage.UpdatedSecret({
+          name: 'challenge',
+          value: Redacted.make(''),
+        }),
+    }),
+  ],
 
   view: (h, model) => {
     const { fields } = validateLogin(model.form)
-
-    const emailField = () => {
-      const field = fields.email
-      const { value } = field
-
-      return Field(h).children(
-        FieldLabel(h).id('email').children('Email'),
-
-        Input(h, {
-          props: { value, disabled: model.submitting },
-          onUpdate: (e) =>
-            LoginFormMessage.UpdatedField({ name: 'email', value: e.value }),
-        }).attrs({
-          type: 'email',
-          placeholder: 'yuurei@example.com',
-          'aria-invalid': field._tag === 'Invalid' ? 'true' : undefined,
-          'aria-required': field.required ? 'true' : undefined,
-        }),
-        field._tag === 'Invalid' && FieldError(h, { errors: field.errors })
-      )
-    }
-
-    const passwordField = () => {
-      const field = fields.password
-      const value = Redacted.value(field.value)
-
-      return Field(h).children(
-        FieldContent(h, { className: 'flex-row justify-between' }).children(
-          FieldLabel(h).id('password').children('Password'),
-          FieldDescription(h).children(
-            'Forgot your password? ',
-            h.a
-              .attr('href', AppRoute.ForgotPassword.href())
-              .attr('tabIndex', '-1')
-              .children('Reset here')
-          )
-        ),
-        Input(h, {
-          props: { value, disabled: model.submitting },
-          onUpdate: (e) =>
-            LoginFormMessage.UpdatedSecret({
-              name: 'password',
-              value: Redacted.make(e.value),
-            }),
-        }).attrs({
-          type: 'password',
-          placeholder: '********',
-          'aria-invalid': field._tag === 'Invalid' ? 'true' : undefined,
-          'aria-required': field.required ? 'true' : undefined,
-        }),
-        field._tag === 'Invalid' && FieldError(h, { errors: field.errors })
-      )
-    }
 
     return h.form
       .attr('novalidate', '')
       .on('submit', LoginFormMessage.SubmittedForm())
       .children(
-        FieldSet(h).children(
-          FieldLegend(h).children('Login'),
-          FieldDescription(h).children(
-            'Fill in your credentials to access your account!'
-          ),
+        Fieldset(h, {
+          props: { disabled: model.submitting },
+          view: (fieldset) =>
+            FieldSet(h, fieldset).children(
+              FieldLegend(h, fieldset).children('Login'),
+              FieldDescription(h, fieldset).children(
+                'Fill in your credentials to access your account!'
+              ),
 
-          FieldGroup(h).children(
-            emailField(),
-            passwordField(),
-            Button(h, {
-              props: { type: 'submit', disabled: model.submitting },
-            }).children(model.submitting ? 'Logging in…' : 'Login')
-          ),
+              FieldGroup(h).children(
+                Field(h, {
+                  key: 'email',
+                  props: { invalid: fields.email._tag === 'Invalid' },
+                  view: (field) =>
+                    FieldRoot(h, field).children(
+                      FieldLabel(h, field).children('Email'),
+                      field.control(
+                        Input(h, {
+                          props: { value: fields.email.value },
+                          onUpdate: (e) =>
+                            LoginFormMessage.UpdatedField({
+                              name: 'email',
+                              value: e.value,
+                            }),
+                        })
+                          .attr('placeholder', 'yuurei@example.com')
+                          .attr('type', 'email')
+                      ),
+                      fields.email._tag === 'Invalid' &&
+                        FieldError(h, field, { errors: fields.email.errors })
+                    ),
+                }),
 
-          FieldDescription(h).children(
-            'Dont have an account? ',
-            h.a
-              .attr('href', AppRoute.Register.href())
-              .attr('tabIndex', '-1')
-              .children('Register here')
-          )
-        )
+                Field(h, {
+                  key: 'password',
+                  props: {
+                    invalid: fields.password._tag === 'Invalid',
+                    described: true,
+                  },
+                  view: (field) =>
+                    FieldRoot(h, field).children(
+                      FieldContent(h, field, {
+                        className: 'flex-row justify-between',
+                      }).children(
+                        FieldLabel(h, field).children('Passowrd'),
+                        FieldDescription(h, field).children(
+                          'Forgot your password? ',
+                          h.a
+                            .attr('href', AppRoute.ForgotPassword.href())
+                            .attr('tabIndex', '-1')
+                            .children('Reset here')
+                        )
+                      ),
+                      field.control(
+                        Input(h, {
+                          props: {
+                            value: Redacted.value(fields.password.value),
+                          },
+                          onUpdate: (e) =>
+                            LoginFormMessage.UpdatedSecret({
+                              name: 'password',
+                              value: Redacted.make(e.value),
+                            }),
+                        })
+                          .attr('placeholder', '********')
+                          .attr('type', 'password')
+                      ),
+                      fields.email._tag === 'Invalid' &&
+                        FieldError(h, field, { errors: fields.email.errors })
+                    ),
+                }),
+
+                h.div.id('turnstile-container'),
+
+                Field(h, {
+                  key: 'submit',
+                  view: (field) =>
+                    FieldRoot(h, field).children(
+                      Button(h, { props: { type: 'submit' } }).children(
+                        model.submitting ? 'Loggin in' : 'Login'
+                      )
+                    ),
+                })
+              ),
+
+              FieldDescription(h, fieldset).children(
+                "Don't have an account? ",
+                h.a
+                  .attr('href', AppRoute.Register.href())
+                  .attr('tabIndex', '-1')
+                  .children('Register here')
+              )
+            ),
+        })
       )
   },
 })
 
-export const LoginForm = Component.provide(LoginFormNoDeps, Login.layer)
+export const LoginForm = Component.provide(LoginFormNoDeps, [
+  Login.layer,
+  RenderTurnstile.layer,
+])

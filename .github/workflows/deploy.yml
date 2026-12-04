@@ -53,6 +53,9 @@ jobs:
       EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
 
+      TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+      VITE_TURNSTILE_SITE_KEY: ${{ secrets.VITE_TURNSTILE_SITE_KEY }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -85,7 +88,9 @@ jobs:
               "PRIVATE_KEY_PEM",
               "PUBLIC_KEY_PEM",
               "EMAIL_FROM",
-              "RESEND_API_KEY"
+              "RESEND_API_KEY",
+              "TURNSTILE_SECRET_KEY",
+              "VITE_TURNSTILE_SITE_KEY"
             ]
 
             const lines = keys.map((key) => {
@@ -344,6 +349,9 @@ jobs:
       EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
 
+      TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+      VITE_TURNSTILE_SITE_KEY: ${{ secrets.VITE_TURNSTILE_SITE_KEY }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -402,7 +410,9 @@ jobs:
               "PRIVATE_KEY_PEM",
               "PUBLIC_KEY_PEM",
               "EMAIL_FROM",
-              "RESEND_API_KEY"
+              "RESEND_API_KEY",
+              "TURNSTILE_SECRET_KEY",
+              "VITE_TURNSTILE_SITE_KEY"
             ]
 
             const lines = keys.map((key) => {

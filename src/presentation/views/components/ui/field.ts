@@ -1,5 +1,8 @@
 import type { VariantProps } from 'class-variance-authority'
+import type * as Component from 'effect/ui/Component'
 import type * as Html from 'effect/ui/html/Html'
+import type * as FieldPrimitive from 'effect/ui/kit/Field'
+import type * as FieldsetPrimitive from 'effect/ui/kit/Fieldset'
 
 import { cva } from 'class-variance-authority'
 import { cn } from 'cn'
@@ -8,6 +11,9 @@ import type { LabelElement } from '@/presentation/views/components/ui/label'
 
 import { Label } from '@/presentation/views/components/ui/label'
 import { Separator } from '@/presentation/views/components/ui/separator'
+
+type FieldsetParts = Component.Headless.Parts<typeof FieldsetPrimitive.Fieldset>
+type FieldParts = Component.Headless.Parts<typeof FieldPrimitive.Field>
 
 type FieldSetElement<Msg, R = never> = Html.Element<
   Msg,
@@ -18,7 +24,10 @@ type FieldSetElement<Msg, R = never> = Html.Element<
 >
 
 function FieldSet<Msg, R = never>(
-  h: { readonly fieldset: FieldSetElement<Msg> },
+  h: {
+    readonly fieldset: FieldSetElement<Msg>
+  },
+  fieldset: FieldsetParts,
   {
     className = '',
     ...options
@@ -29,16 +38,19 @@ function FieldSet<Msg, R = never>(
 ) {
   const element: FieldSetElement<Msg, R> = options.element ?? h.fieldset
 
-  return element
-    .forward((node) =>
-      node.class(
-        cn(
-          'flex flex-col gap-4 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3',
-          className
+  return fieldset.root(
+    element
+      .forward((node) =>
+        node.class(
+          cn(
+            'flex flex-col gap-4 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3',
+            className
+          )
         )
       )
-    )
-    .attr('data-slot', 'field-set')
+      .disabled(fieldset.disabled)
+      .attr('data-slot', 'field-set')
+  )
 }
 
 type FieldLegendElement<Msg, R = never> = Html.Element<
@@ -51,6 +63,7 @@ type FieldLegendElement<Msg, R = never> = Html.Element<
 
 function FieldLegend<Msg, R = never>(
   h: { readonly legend: FieldLegendElement<Msg> },
+  fieldset: FieldsetParts,
   {
     className = '',
     variant = 'legend',
@@ -63,17 +76,19 @@ function FieldLegend<Msg, R = never>(
 ) {
   const element: FieldLegendElement<Msg, R> = options.element ?? h.legend
 
-  return element
-    .forward((node) =>
-      node.class(
-        cn(
-          'group/field-group @container/field-group flex w-full flex-col gap-5 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4',
-          className
+  return fieldset.legend(
+    element
+      .forward((node) =>
+        node.class(
+          cn(
+            'group/field-group @container/field-group flex w-full flex-col gap-5 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4',
+            className
+          )
         )
       )
-    )
-    .attr('data-variant', variant)
-    .attr('data-slot', 'field-legend')
+      .attr('data-variant', variant)
+      .attr('data-slot', 'field-legend')
+  )
 }
 
 type FieldElement<Msg, R = never> = Html.Element<
@@ -126,8 +141,9 @@ const fieldVariants = cva(
   }
 )
 
-function Field<Msg, R = never>(
+function FieldRoot<Msg, R = never>(
   h: { readonly div: FieldElement<Msg> },
+  field: FieldParts,
   {
     className = '',
     orientation = 'vertical',
@@ -139,17 +155,20 @@ function Field<Msg, R = never>(
 ) {
   const element: FieldElement<Msg, R> = options.element ?? h.div
 
-  return element
-    .forward((node) =>
-      node.class(cn(fieldVariants({ orientation, className })))
-    )
-    .attr('role', 'group')
-    .attr('data-orientation', orientation ?? 'vertical')
-    .attr('data-slot', 'field')
+  return field.root(
+    element
+      .forward((node) =>
+        node.class(cn(fieldVariants({ orientation, className })))
+      )
+      .attr('role', 'group')
+      .attr('data-orientation', orientation ?? 'vertical')
+      .attr('data-slot', 'field')
+  )
 }
 
 function FieldContent<Msg, R = never>(
   h: { readonly div: FieldElement<Msg> },
+  field: FieldParts,
   {
     className = '',
     ...options
@@ -160,20 +179,23 @@ function FieldContent<Msg, R = never>(
 ) {
   const element: FieldElement<Msg, R> = options.element ?? h.div
 
-  return element
-    .forward((node) =>
-      node.class(
-        cn(
-          'group/field-content flex flex-1 flex-col gap-0.5 leading-snug',
-          className
+  return field.group(
+    element
+      .forward((node) =>
+        node.class(
+          cn(
+            'group/field-content flex flex-1 flex-col gap-0.5 leading-snug',
+            className
+          )
         )
       )
-    )
-    .attr('data-slot', 'field-content')
+      .attr('data-slot', 'field-content')
+  )
 }
 
 function FieldLabel<Msg, R = never>(
   h: { readonly label: LabelElement<Msg> },
+  field: FieldParts,
   {
     className = '',
     ...options
@@ -187,17 +209,20 @@ function FieldLabel<Msg, R = never>(
     Label(h, {
       ...options,
       className: cn(
-        'group/field-label peer/field-label flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50 has-data-checked:border-primary/30 has-data-checked:bg-primary/5 has-[>[data-slot=field]]:rounded-lg has-[>[data-slot=field]]:border has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:bg-muted/50 has-[>[data-slot=field]]:has-focus-visible:border-ring has-[>[data-slot=field]]:has-focus-visible:ring-3 has-[>[data-slot=field]]:has-focus-visible:ring-ring/50 *:data-[slot=field]:p-2.5 dark:has-data-checked:border-primary/20 dark:has-data-checked:bg-primary/10',
+        'group/field-label peer/field-label flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50 has-data-checked:border-primary/30 has-data-checked:bg-primary/5 has-[>[data-slot=field]]:rounded-lg has-[>[data-slot=field]]:border has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:bg-muted/50 has-[>[data-slot=field]]:has-focus-visible:border-ring has-[>[data-slot=field]]:has-focus-visible:ring-3 has-[>[data-slot=field]]:has-focus-visible:ring-ring/50 data-invalid:text-destructive *:data-[slot=field]:p-2.5 dark:has-data-checked:border-primary/20 dark:has-data-checked:bg-primary/10',
         'has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col',
         className
       ),
     })
 
-  return element.forward((node) => node).attr('data-slot', 'field-label')
+  return field.label(
+    element.forward((node) => node).attr('data-slot', 'field-label')
+  )
 }
 
 function FieldTitle<Msg, R = never>(
   h: { readonly div: FieldElement<Msg> },
+  field: FieldParts,
   {
     className = '',
     ...options
@@ -208,16 +233,18 @@ function FieldTitle<Msg, R = never>(
 ) {
   const element: FieldElement<Msg, R> = options.element ?? h.div
 
-  return element
-    .forward((node) =>
-      node.class(
-        cn(
-          'flex w-fit items-center gap-2 text-sm font-medium group-data-[disabled=true]/field:opacity-50',
-          className
+  return field.legend(
+    element
+      .forward((node) =>
+        node.class(
+          cn(
+            'flex w-fit items-center gap-2 text-sm font-medium group-data-[disabled=true]/field:opacity-50',
+            className
+          )
         )
       )
-    )
-    .attr('data-slot', 'field-title')
+      .attr('data-slot', 'field-title')
+  )
 }
 
 type FieldDescriptionElement<Msg, R = never> = Html.Element<
@@ -230,6 +257,7 @@ type FieldDescriptionElement<Msg, R = never> = Html.Element<
 
 function FieldDescription<Msg, R = never>(
   h: { readonly p: FieldDescriptionElement<Msg> },
+  field: FieldsetParts | FieldParts,
   {
     className = '',
     ...options
@@ -240,7 +268,7 @@ function FieldDescription<Msg, R = never>(
 ) {
   const element: FieldDescriptionElement<Msg, R> = options.element ?? h.p
 
-  return element
+  const content = element
     .forward((node) =>
       node.class(
         cn(
@@ -252,6 +280,9 @@ function FieldDescription<Msg, R = never>(
       )
     )
     .attr('data-slot', 'field-description')
+
+  if ('description' in field) return field.description(content)
+  return content
 }
 
 type FieldSeparatorContentElement<Msg, R = never> = Html.Element<
@@ -324,6 +355,7 @@ function FieldError<Msg, R = never>(
     readonly ul: FieldErrorListElement<Msg>
     readonly li: FieldErrorListItemElement<Msg>
   },
+  field: FieldParts,
   {
     className = '',
     errors,
@@ -353,20 +385,22 @@ function FieldError<Msg, R = never>(
       )
   })()
 
-  if (!content) return element
+  if (!content) return field.error(element)
 
-  return element.forward((node) =>
-    node
-      .class(
-        cn(
-          'relative -my-2 h-5 text-sm group-data-[variant=outline]/field-group:-mb-2',
-          className
+  return field.error(
+    element.forward((node) =>
+      node
+        .class(
+          cn(
+            'relative -my-2 h-5 text-sm group-data-[variant=outline]/field-group:-mb-2',
+            className
+          )
         )
-      )
-      .class(cn('text-sm font-normal text-destructive', className))
-      .attr('role', 'alert')
-      .attr('data-slot', 'field-error')
-      .children(content)
+        .class(cn('text-sm font-normal text-destructive', className))
+        .attr('role', 'alert')
+        .attr('data-slot', 'field-error')
+        .children(content)
+    )
   )
 }
 
@@ -377,7 +411,7 @@ export type {
   FieldElement,
 }
 export {
-  Field,
+  FieldRoot,
   FieldLabel,
   FieldDescription,
   FieldError,

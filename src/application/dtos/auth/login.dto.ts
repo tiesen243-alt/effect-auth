@@ -18,6 +18,7 @@ export namespace LoginDto {
   export const Input = Schema.Struct({
     email: Email,
     password: Schema.Redacted(Password),
+    challenge: Schema.Redacted(Schema.String),
   })
   export type Input = typeof Input.Type
 

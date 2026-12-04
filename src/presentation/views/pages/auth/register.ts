@@ -6,6 +6,9 @@ import * as Schema from 'effect/Schema'
 import * as Command from 'effect/ui/Command'
 import * as Component from 'effect/ui/Component'
 import * as Html from 'effect/ui/html/Html'
+import { Field } from 'effect/ui/kit/Field'
+import { Fieldset } from 'effect/ui/kit/Fieldset'
+import { ToastProvider } from 'effect/ui/kit/Toast'
 import * as UiSchema from 'effect/ui/UiSchema'
 import * as Validation from 'effect/ui/Validation'
 
@@ -13,31 +16,20 @@ import { RegisterDto } from '@/application/dtos/auth/register.dto'
 import { ApiClient } from '@/presentation/api/index.client'
 import { Button } from '@/presentation/views/components/ui/button'
 import {
-  Field,
-  FieldDescription,
-  FieldError,
+  FieldRoot,
   FieldGroup,
   FieldLabel,
   FieldLegend,
   FieldSet,
+  FieldDescription,
+  FieldError,
 } from '@/presentation/views/components/ui/field'
 import { Input } from '@/presentation/views/components/ui/input'
 import { AppRoute } from '@/presentation/views/routes'
+import { RenderTurnstile, TurnstileSubscription } from '@/shared/turnstile'
 
 // ---------------------------------------------------------------------------
-// The service the form calls
-// ---------------------------------------------------------------------------
-
-class RegisterRejected extends Schema.TaggedError<RegisterRejected>()(
-  'presentation/views/pages/auth/RegisterRejected',
-  {
-    field: Schema.Literals(['username', 'email', 'password']),
-    message: Schema.String,
-  }
-) {}
-
-// ---------------------------------------------------------------------------
-// The rules
+// Validation
 // ---------------------------------------------------------------------------
 
 const RegisterValidation = Validation.make(
@@ -66,7 +58,7 @@ const RegisterValidation = Validation.make(
       rules: [
         Validation.Rule.fromSchema(
           RegisterDto.Input.fields.password,
-          'Password must contain at least 12 characters'
+          'Password not strong enough'
         ),
       ],
     },
@@ -74,25 +66,36 @@ const RegisterValidation = Validation.make(
       value: Schema.Redacted(Schema.String),
       required: 'Confirm your password',
       rules: [
+        Validation.Rule.fromSchema(
+          RegisterDto.Input.fields.password,
+          'Password not strong enough'
+        ),
         [
           (confirm, values) => Equal.equals(confirm, values.password),
           'Passwords must match',
         ],
       ],
     },
+    challenge: {
+      value: Schema.Redacted(Schema.String),
+      required: '',
+    },
   },
   { mode: 'onBlur', errors: 'all' }
 )
 
 // ---------------------------------------------------------------------------
-// The registration and the submit
+// Messages
 // ---------------------------------------------------------------------------
 
 const TextFieldName = Schema.Literals(['username', 'email'])
-const SecretFieldName = Schema.Literals(['password', 'confirm'])
+const SecretFieldName = Schema.Literals(['password', 'confirm', 'challenge'])
 
 const RegisterFormMessage = UiSchema.TaggedEnum({
-  UpdatedField: { name: TextFieldName, value: Schema.String },
+  UpdatedField: {
+    name: TextFieldName,
+    value: Schema.String,
+  },
   UpdatedSecret: {
     name: SecretFieldName,
     value: Schema.Redacted(Schema.String),
@@ -100,37 +103,35 @@ const RegisterFormMessage = UiSchema.TaggedEnum({
 
   SubmittedForm: {},
 
-  SucceededRegister: {},
+  SucceededRegister: {
+    message: Schema.String,
+  },
   FailedRegister: {
-    field: RegisterRejected.fields.field,
     message: Schema.String,
   },
 })
 
+// ---------------------------------------------------------------------------
+// Registration command
+// ---------------------------------------------------------------------------
+
 export class Register extends Command.Service<Register>()(
   'presentation/views/pages/auth/Register',
   {
-    args: {
-      username: Schema.String,
-      email: Schema.String,
-      password: Schema.Redacted(Schema.String),
-    },
+    args: RegisterDto.Input,
     success: RegisterFormMessage,
   }
 ) {
   public static readonly layer = this.toLayer(
     Effect.gen(function* () {
-      const apiClient = yield* ApiClient
-
+      const api = yield* ApiClient
       return (payload) =>
-        apiClient.auth.register({ payload }).pipe(
+        api.auth.register({ payload }).pipe(
           Effect.match({
-            onSuccess: () => RegisterFormMessage.SucceededRegister(),
+            onSuccess: ({ message }) =>
+              RegisterFormMessage.SucceededRegister({ message }),
             onFailure: ({ message }) =>
-              RegisterFormMessage.FailedRegister({
-                field: 'email',
-                message,
-              }),
+              RegisterFormMessage.FailedRegister({ message }),
           })
         )
     })
@@ -141,7 +142,7 @@ const validateRegister = (form: typeof RegisterValidation.State.Type) =>
   RegisterValidation.validate(form, {})
 
 // ---------------------------------------------------------------------------
-// The form
+// Form
 // ---------------------------------------------------------------------------
 
 const RegisterFormNoDeps = Html.component({
@@ -156,15 +157,17 @@ const RegisterFormNoDeps = Html.component({
 
   queries: {},
 }).make({
-  init: () => ({
-    form: RegisterValidation.init({
-      username: '',
-      email: '',
-      password: Redacted.make(''),
-      confirm: Redacted.make(''),
-    }),
-    submitting: false,
-  }),
+  init: ($) =>
+    $.set({
+      form: RegisterValidation.init({
+        username: '',
+        email: '',
+        password: Redacted.make(''),
+        confirm: Redacted.make(''),
+        challenge: Redacted.make(''),
+      }),
+      submitting: false,
+    }).run(RenderTurnstile.make({ action: 'register' })),
 
   update: {
     UpdatedField: ($, { name, value }) =>
@@ -189,207 +192,234 @@ const RegisterFormNoDeps = Html.component({
         onSome: (values) =>
           $.model.submitting
             ? $.model
-            : $.set({ form, submitting: true }).run(
-                Register.make({
-                  username: values.username,
-                  email: values.email,
-                  password: values.password,
-                })
-              ),
+            : $.set({ form, submitting: true }).run(Register.make(values)),
       })
     },
 
-    SucceededRegister: ($) => $.evolve({ submitting: false }),
-
-    FailedRegister: ($, { field, message }) => ({
-      submitting: false,
-      form: RegisterValidation.reject($.model.form, {
-        [field]: [message],
+    SucceededRegister: ($, { message }) =>
+      $.evolve({ submitting: false }).send(ToastProvider, {
+        _tag: 'RequestedAdd',
+        toast: {
+          id: 'register-success',
+          type: 'success',
+          title: message,
+          description:
+            'Please check your email and click the verification link to activate your account.',
+        },
       }),
-    }),
+
+    FailedRegister: ($, { message }) =>
+      $.evolve({ submitting: false }).send(ToastProvider, {
+        _tag: 'RequestedAdd',
+        toast: {
+          id: 'register-failed',
+          type: 'error',
+          title: message,
+        },
+      }),
   },
+
+  subscriptions: () => [
+    TurnstileSubscription({
+      onSuccess: (token) =>
+        RegisterFormMessage.UpdatedSecret({
+          name: 'challenge',
+          value: Redacted.make(token),
+        }),
+      onError: () =>
+        RegisterFormMessage.UpdatedSecret({
+          name: 'challenge',
+          value: Redacted.make(''),
+        }),
+    }),
+  ],
 
   view: (h, model) => {
     const { fields } = validateRegister(model.form)
-
-    // -----------------------------------------------------------------------
-    // Username field
-    // -----------------------------------------------------------------------
-
-    const usernameField = () => {
-      const field = fields.username
-
-      return Field(h).children(
-        FieldLabel(h).id('username').children('Username'),
-
-        Input(h, {
-          props: {
-            value: field.value,
-            disabled: model.submitting,
-          },
-          onUpdate: (e) =>
-            RegisterFormMessage.UpdatedField({
-              name: 'username',
-              value: e.value,
-            }),
-        }).attrs({
-          type: 'text',
-          placeholder: 'your-username',
-          autocomplete: 'username',
-          'aria-invalid': field._tag === 'Invalid' ? 'true' : undefined,
-          'aria-required': field.required ? 'true' : undefined,
-        }),
-
-        field._tag === 'Invalid' && FieldError(h, { errors: field.errors })
-      )
-    }
-
-    // -----------------------------------------------------------------------
-    // Email field
-    // -----------------------------------------------------------------------
-
-    const emailField = () => {
-      const field = fields.email
-
-      return Field(h).children(
-        FieldLabel(h).id('email').children('Email'),
-
-        Input(h, {
-          props: {
-            value: field.value,
-            disabled: model.submitting,
-          },
-          onUpdate: (e) =>
-            RegisterFormMessage.UpdatedField({
-              name: 'email',
-              value: e.value,
-            }),
-        }).attrs({
-          type: 'email',
-          placeholder: 'yuurei@example.com',
-          autocomplete: 'email',
-          'aria-invalid': field._tag === 'Invalid' ? 'true' : undefined,
-          'aria-required': field.required ? 'true' : undefined,
-        }),
-
-        field._tag === 'Invalid' && FieldError(h, { errors: field.errors })
-      )
-    }
-
-    // -----------------------------------------------------------------------
-    // Password field
-    // -----------------------------------------------------------------------
-
-    const passwordField = () => {
-      const field = fields.password
-      const value = Redacted.value(field.value)
-
-      return Field(h).children(
-        FieldLabel(h).id('password').children('Password'),
-
-        Input(h, {
-          props: {
-            value,
-            disabled: model.submitting,
-          },
-          onUpdate: (e) =>
-            RegisterFormMessage.UpdatedSecret({
-              name: 'password',
-              value: Redacted.make(e.value),
-            }),
-        }).attrs({
-          type: 'password',
-          placeholder: 'At least 12 characters',
-          autocomplete: 'new-password',
-          'aria-invalid': field._tag === 'Invalid' ? 'true' : undefined,
-          'aria-required': field.required ? 'true' : undefined,
-        }),
-
-        field._tag === 'Invalid' && FieldError(h, { errors: field.errors })
-      )
-    }
-
-    // -----------------------------------------------------------------------
-    // Confirm password field
-    // -----------------------------------------------------------------------
-
-    const confirmField = () => {
-      const field = fields.confirm
-      const value = Redacted.value(field.value)
-
-      return Field(h).children(
-        FieldLabel(h).id('confirm').children('Confirm password'),
-
-        Input(h, {
-          props: {
-            value,
-            disabled: model.submitting,
-          },
-          onUpdate: (e) =>
-            RegisterFormMessage.UpdatedSecret({
-              name: 'confirm',
-              value: Redacted.make(e.value),
-            }),
-        }).attrs({
-          type: 'password',
-          placeholder: 'Re-enter your password',
-          autocomplete: 'new-password',
-          'aria-invalid': field._tag === 'Invalid' ? 'true' : undefined,
-          'aria-required': field.required ? 'true' : undefined,
-        }),
-
-        field._tag === 'Invalid' && FieldError(h, { errors: field.errors })
-      )
-    }
-
-    // -----------------------------------------------------------------------
-    // Form view
-    // -----------------------------------------------------------------------
 
     return h.form
       .attr('novalidate', '')
       .on('submit', RegisterFormMessage.SubmittedForm())
       .children(
-        FieldSet(h).children(
-          FieldLegend(h).children('Create an account'),
+        Fieldset(h, {
+          props: {
+            disabled: model.submitting,
+          },
 
-          FieldDescription(h).children(
-            'Enter your details to create your account.'
-          ),
+          view: (fieldset) =>
+            FieldSet(h, fieldset).children(
+              FieldLegend(h, fieldset).children('Create an account'),
 
-          FieldGroup(h).children(
-            usernameField(),
-            emailField(),
-            passwordField(),
-            confirmField(),
+              FieldDescription(h, fieldset).children(
+                'Enter your details to create your account.'
+              ),
 
-            Button(h, {
-              props: {
-                type: 'submit',
-                disabled: model.submitting,
-              },
-            }).children(
-              model.submitting ? 'Creating account…' : 'Create account'
-            )
-          ),
+              FieldGroup(h).children(
+                Field(h, {
+                  key: 'username',
+                  props: {
+                    invalid: fields.username._tag === 'Invalid',
+                  },
+                  view: (field) =>
+                    FieldRoot(h, field).children(
+                      FieldLabel(h, field).children('Username'),
 
-          FieldDescription(h).children(
-            'Already have an account? ',
-            h.a
-              .attr('href', AppRoute.Login.href())
-              .attr('tabIndex', '-1')
-              .children('Login here')
-          )
-        )
+                      field.control(
+                        Input(h, {
+                          props: {
+                            value: fields.username.value,
+                          },
+                          onUpdate: (e) =>
+                            RegisterFormMessage.UpdatedField({
+                              name: 'username',
+                              value: e.value,
+                            }),
+                        })
+                          .attr('type', 'text')
+                          .attr('placeholder', 'your-username')
+                          .attr('autocomplete', 'username')
+                      ),
+
+                      fields.username._tag === 'Invalid' &&
+                        FieldError(h, field, {
+                          errors: fields.username.errors,
+                        })
+                    ),
+                }),
+
+                Field(h, {
+                  key: 'email',
+                  props: {
+                    invalid: fields.email._tag === 'Invalid',
+                  },
+                  view: (field) =>
+                    FieldRoot(h, field).children(
+                      FieldLabel(h, field).children('Email'),
+
+                      field.control(
+                        Input(h, {
+                          props: {
+                            value: fields.email.value,
+                          },
+                          onUpdate: (e) =>
+                            RegisterFormMessage.UpdatedField({
+                              name: 'email',
+                              value: e.value,
+                            }),
+                        })
+                          .attr('type', 'email')
+                          .attr('placeholder', 'yuurei@example.com')
+                          .attr('autocomplete', 'email')
+                      ),
+
+                      fields.email._tag === 'Invalid' &&
+                        FieldError(h, field, {
+                          errors: fields.email.errors,
+                        })
+                    ),
+                }),
+
+                Field(h, {
+                  key: 'password',
+                  props: {
+                    invalid: fields.password._tag === 'Invalid',
+                  },
+                  view: (field) =>
+                    FieldRoot(h, field).children(
+                      FieldLabel(h, field).children('Password'),
+
+                      field.control(
+                        Input(h, {
+                          props: {
+                            value: Redacted.value(fields.password.value),
+                          },
+                          onUpdate: (e) =>
+                            RegisterFormMessage.UpdatedSecret({
+                              name: 'password',
+                              value: Redacted.make(e.value),
+                            }),
+                        })
+                          .attr('type', 'password')
+                          .attr('placeholder', 'At least 12 characters')
+                          .attr('autocomplete', 'new-password')
+                      ),
+
+                      fields.password._tag === 'Invalid' &&
+                        FieldError(h, field, {
+                          errors: fields.password.errors,
+                        })
+                    ),
+                }),
+
+                Field(h, {
+                  key: 'confirm',
+                  props: {
+                    invalid: fields.confirm._tag === 'Invalid',
+                  },
+                  view: (field) =>
+                    FieldRoot(h, field).children(
+                      FieldLabel(h, field).children('Confirm password'),
+
+                      field.control(
+                        Input(h, {
+                          props: {
+                            value: Redacted.value(fields.confirm.value),
+                          },
+                          onUpdate: (e) =>
+                            RegisterFormMessage.UpdatedSecret({
+                              name: 'confirm',
+                              value: Redacted.make(e.value),
+                            }),
+                        })
+                          .attr('type', 'password')
+                          .attr('placeholder', 'Re-enter your password')
+                          .attr('autocomplete', 'new-password')
+                      ),
+
+                      fields.confirm._tag === 'Invalid' &&
+                        FieldError(h, field, {
+                          errors: fields.confirm.errors,
+                        })
+                    ),
+                }),
+
+                h.div.id('turnstile-container'),
+
+                Field(h, {
+                  key: 'submit',
+                  view: (field) =>
+                    FieldRoot(h, field).children(
+                      Button(h, {
+                        props: {
+                          type: 'submit',
+                        },
+                      }).children(
+                        model.submitting
+                          ? 'Creating account…'
+                          : 'Create account'
+                      )
+                    ),
+                })
+              ),
+
+              FieldDescription(h, fieldset).children(
+                'Already have an account? ',
+                h.a
+                  .attr('href', AppRoute.Login.href())
+                  .attr('tabIndex', '-1')
+                  .children('Login here')
+              )
+            ),
+        })
       )
   },
 })
 
 // ---------------------------------------------------------------------------
-// The form with dependencies
+// Form with dependencies
 // ---------------------------------------------------------------------------
 
-export const RegisterForm = Component.provide(
-  RegisterFormNoDeps,
-  Register.layer
-)
+export const RegisterForm = Component.provide(RegisterFormNoDeps, [
+  Register.layer,
+  RenderTurnstile.layer,
+])

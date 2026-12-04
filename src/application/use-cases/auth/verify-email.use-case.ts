@@ -7,9 +7,11 @@ import * as Layer from 'effect/Layer'
 import * as Redacted from 'effect/Redacted'
 
 import type { VerifyEmailDto } from '@/application/dtos/auth/verify-email.dto'
+import type { InvalidChallengeToken } from '@/domain/errors/challenge.error'
 
 import { UserRepository } from '@/application/ports/repositories/user.repository'
 import { VerificationRepository } from '@/application/ports/repositories/verification.repository'
+import { ChallengeService } from '@/application/ports/services/challenge.service'
 import { InvalidVerificationToken } from '@/domain/errors/auth.error'
 import { constantTimeEqual } from '@/shared/crypto'
 import { withTransaction } from '@/shared/transaction'
@@ -19,17 +21,24 @@ export class VerifyEmailUseCase extends Context.Service<
   {
     readonly execute: (
       input: VerifyEmailDto.Input
-    ) => Effect.Effect<VerifyEmailDto.Output, InvalidVerificationToken>
+    ) => Effect.Effect<
+      VerifyEmailDto.Output,
+      InvalidChallengeToken | InvalidVerificationToken
+    >
   }
 >()('application/use-cases/auth/VerifyEmailUseCase', {
   make: Effect.gen(function* () {
     const verificationRepository = yield* VerificationRepository
     const userRepository = yield* UserRepository
 
+    const challengeService = yield* ChallengeService
+
     const digest = yield* Digest.Digest
 
     return {
       execute: Effect.fn(function* (input) {
+        yield* challengeService.verify(input.challenge, 'verify-email')
+
         const [id, secret] = Redacted.value(input.token).split('.')
         if (!id || !secret)
           return yield* Effect.fail(new InvalidVerificationToken())

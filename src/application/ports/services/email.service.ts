@@ -2,6 +2,8 @@ import type { Effect } from 'effect/Effect'
 
 import * as Context from 'effect/Context'
 
+import type { EmailSendError } from '@/domain/errors/email.error'
+
 export class EmailService extends Context.Service<
   EmailService,
   {
@@ -9,6 +11,6 @@ export class EmailService extends Context.Service<
       to: string[]
       subject: string
       html: string
-    }) => Effect<boolean>
+    }) => Effect<void, EmailSendError>
   }
->()('application/ports/services/MailService') {}
+>()('application/ports/services/EmailService') {}

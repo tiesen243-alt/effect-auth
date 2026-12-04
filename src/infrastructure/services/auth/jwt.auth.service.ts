@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers'
+import * as Signature from 'effect/crypto/Signature'
 import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as Jwk from 'effect/jose/Jwk'
@@ -24,6 +25,8 @@ export const JwtAuthService = Layer.effect(
   Effect.gen(function* () {
     const sessionRepository = yield* SessionRepository
 
+    const signature = yield* Signature.Signature
+
     const privateKey = yield* Jwk.importPkcs8(
       Redacted.make(env.PRIVATE_KEY_PEM),
       'EdDSA'
@@ -48,7 +51,11 @@ export const JwtAuthService = Layer.effect(
           },
           privateKey,
           { typ: 'JWT' }
-        ).pipe(Effect.map(Redacted.value), Effect.orDie)
+        ).pipe(
+          Effect.provideService(Signature.Signature, signature),
+          Effect.map(Redacted.value),
+          Effect.mapError(() => new Unauthorized())
+        )
       }),
 
       verifyAccessToken: Effect.fn(function* (token) {
@@ -58,7 +65,10 @@ export const JwtAuthService = Layer.effect(
           token,
           publicKey,
           { typ: 'JWT' }
-        ).pipe(Effect.mapError(() => new Unauthorized()))
+        ).pipe(
+          Effect.provideService(Signature.Signature, signature),
+          Effect.mapError(() => new Unauthorized())
+        )
 
         const now = Math.floor(Date.now() / 1000)
 

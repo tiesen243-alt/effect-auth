@@ -2,6 +2,7 @@
 
 import * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
+import * as Option from 'effect/Option'
 import * as Random from 'effect/Random'
 
 import type { Cuid2 } from '@/shared/schema'
@@ -29,11 +30,17 @@ const bufToBigInt = (buf: Uint8Array): bigint => {
 }
 
 export const hash = Effect.fn(function* (input: string) {
-  const digest = yield* Digest.Digest
+  const digest = yield* Effect.serviceOption(Digest.Digest)
   const encoder = new TextEncoder()
 
-  const hashed = yield* digest.digest(Digest.sha512, encoder.encode(input))
-  return bufToBigInt(hashed).toString(36).slice(1)
+  return yield* Option.match(digest, {
+    onSome: (service) =>
+      Effect.map(
+        service.digest(Digest.sha512, encoder.encode(input)),
+        (hashed) => bufToBigInt(hashed).toString(36).slice(1)
+      ),
+    onNone: () => Effect.die('Digest is unavailable'),
+  })
 })
 
 const createFingerprint = Effect.fn(function* ({

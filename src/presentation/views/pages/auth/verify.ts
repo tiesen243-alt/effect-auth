@@ -5,9 +5,12 @@ import * as Schema from 'effect/Schema'
 import * as Command from 'effect/ui/Command'
 import * as Component from 'effect/ui/Component'
 import * as Html from 'effect/ui/html/Html'
+import { Fieldset } from 'effect/ui/kit/Fieldset'
+import { ToastProvider } from 'effect/ui/kit/Toast'
 import * as UiSchema from 'effect/ui/UiSchema'
 import * as Validation from 'effect/ui/Validation'
 
+import { VerifyEmailDto } from '@/application/dtos/auth/verify-email.dto'
 import { ApiClient } from '@/presentation/api/index.client'
 import { Button } from '@/presentation/views/components/ui/button'
 import {
@@ -17,21 +20,10 @@ import {
   FieldSet,
 } from '@/presentation/views/components/ui/field'
 import { AppRoute } from '@/presentation/views/routes'
+import { RenderTurnstile, TurnstileSubscription } from '@/shared/turnstile'
 
 // ---------------------------------------------------------------------------
-// The service the form calls
-// ---------------------------------------------------------------------------
-
-class VerifyRejected extends Schema.TaggedError<VerifyRejected>()(
-  'presentation/views/pages/auth/VerifyRejected',
-  {
-    field: Schema.Literals(['email', 'password']),
-    message: Schema.String,
-  }
-) {}
-
-// ---------------------------------------------------------------------------
-// The rules
+// Validation
 // ---------------------------------------------------------------------------
 
 const VerifyValidation = Validation.make(
@@ -41,47 +33,62 @@ const VerifyValidation = Validation.make(
       required: 'Token is required',
       rules: [],
     },
+    challenge: {
+      value: Schema.Redacted(Schema.String),
+      required: '',
+    },
   },
   { mode: 'onSubmit', errors: 'all' }
 )
 
 // ---------------------------------------------------------------------------
-// The credentials check and the submit
+// Messages & Events
 // ---------------------------------------------------------------------------
 
 const VerifyFormMessage = UiSchema.TaggedEnum({
+  UpdatedChallegen: {
+    value: Schema.Redacted(Schema.String),
+  },
+
   SubmittedForm: {},
 
-  SucceededVerify: {},
+  SucceededVerify: {
+    message: Schema.String,
+  },
+
   FailedVerify: {
-    field: VerifyRejected.fields.field,
     message: Schema.String,
   },
 })
 
 const VerifyFormEvents = UiSchema.TaggedEnum({
-  LogedIn: {},
+  VerifiedEmail: {},
 })
+
+// ---------------------------------------------------------------------------
+// Verify command
+// ---------------------------------------------------------------------------
 
 export class Verify extends Command.Service<Verify>()(
   'presentation/views/pages/auth/Verify',
   {
-    args: {
-      token: Schema.Redacted(Schema.String),
-    },
+    args: VerifyEmailDto.Input,
     success: VerifyFormMessage,
   }
 ) {
   public static readonly layer = this.toLayer(
     Effect.gen(function* () {
-      const apiClient = yield* ApiClient
-
+      const api = yield* ApiClient
       return (payload) =>
-        Effect.match(apiClient.auth['verify-email']({ payload }), {
-          onSuccess: () => VerifyFormMessage.SucceededVerify(),
-          onFailure: ({ message }) =>
-            VerifyFormMessage.FailedVerify({ field: 'password', message }),
-        })
+        api.auth['verify-email']({ payload }).pipe(
+          Effect.match({
+            onSuccess: ({ message }) =>
+              VerifyFormMessage.SucceededVerify({ message }),
+
+            onFailure: ({ message }) =>
+              VerifyFormMessage.FailedVerify({ message }),
+          })
+        )
     })
   )
 }
@@ -90,13 +97,15 @@ const validateVerify = (form: typeof VerifyValidation.State.Type) =>
   VerifyValidation.validate(form, {})
 
 // ---------------------------------------------------------------------------
-// The form
+// Form
 // ---------------------------------------------------------------------------
 
 const VerifyFormNoDeps = Html.component({
   name: 'presentation/views/pages/auth/VerifyForm',
 
-  props: Schema.Struct({ route: AppRoute }),
+  props: Schema.Struct({
+    route: AppRoute,
+  }),
 
   model: Schema.Struct({
     form: VerifyValidation.State,
@@ -112,17 +121,29 @@ const VerifyFormNoDeps = Html.component({
     const { route } = $.props
     const token = route._tag === 'Verify' ? route.search.token : ''
 
-    return {
-      form: VerifyValidation.init({ token: Redacted.make(token) }),
+    return $.set({
+      form: VerifyValidation.init({
+        token: Redacted.make(token),
+        challenge: Redacted.make(''),
+      }),
       submitting: false,
-    }
+    }).run(RenderTurnstile.make({ action: 'verify-email' }))
   },
 
   update: {
+    UpdatedChallegen: ($, { value }) =>
+      $.model.submitting
+        ? $.model
+        : $.evolve({
+            form: (form) => VerifyValidation.change(form, 'challenge', value),
+          }),
+
     SubmittedForm: ($) => {
       const form = VerifyValidation.submit($.model.form)
+
       return Option.match(validateVerify(form).value, {
         onNone: () => $.evolve({ form }),
+
         onSome: (payload) =>
           $.model.submitting
             ? $.model
@@ -130,14 +151,37 @@ const VerifyFormNoDeps = Html.component({
       })
     },
 
-    SucceededVerify: ($) =>
-      $.evolve({ submitting: false }).emit(VerifyFormEvents.LogedIn()),
-    FailedVerify: ($, { message }) => ({
-      token: Redacted.make(''),
-      submitting: false,
-      form: VerifyValidation.reject($.model.form, { token: [message] }),
-    }),
+    SucceededVerify: ($, { message }) =>
+      $.evolve({ submitting: false })
+        .emit(VerifyFormEvents.VerifiedEmail())
+        .send(ToastProvider, {
+          _tag: 'RequestedAdd',
+          toast: {
+            id: 'verify-success',
+            type: 'success',
+            title: message,
+          },
+        }),
+
+    FailedVerify: ($, { message }) =>
+      $.evolve({ submitting: false }).send(ToastProvider, {
+        _tag: 'RequestedAdd',
+        toast: {
+          id: 'verify-failed',
+          type: 'error',
+          title: message,
+        },
+      }),
   },
+
+  subscriptions: () => [
+    TurnstileSubscription({
+      onSuccess: (token) =>
+        VerifyFormMessage.UpdatedChallegen({ value: Redacted.make(token) }),
+      onError: () =>
+        VerifyFormMessage.UpdatedChallegen({ value: Redacted.make('') }),
+    }),
+  ],
 
   view: (h, model) =>
     h.main.class('flex flex-1 items-center justify-center').children(
@@ -146,19 +190,35 @@ const VerifyFormNoDeps = Html.component({
         .on('submit', VerifyFormMessage.SubmittedForm())
         .class('rounded-md border bg-card p-4')
         .children(
-          FieldSet(h).children(
-            FieldLegend(h).children('Verify your email'),
-            FieldDescription(h).children(
-              'You’re one step away! Verify your email address to complete your account setup.'
-            ),
-            FieldGroup(h).children(
-              Button(h, {
-                props: { type: 'submit', disabled: model.submitting },
-              }).children(model.submitting ? 'Verifying...' : 'Verify')
-            )
-          )
+          Fieldset(h, {
+            props: {
+              disabled: model.submitting,
+            },
+
+            view: (fieldset) =>
+              FieldSet(h, fieldset).children(
+                FieldLegend(h, fieldset).children('Verify your email'),
+
+                FieldDescription(h, fieldset).children(
+                  'You’re one step away! Verify your email address to complete your account setup.'
+                ),
+
+                h.div.id('turnstile-container'),
+
+                FieldGroup(h).children(
+                  Button(h, {
+                    props: {
+                      type: 'submit',
+                    },
+                  }).children(model.submitting ? 'Verifying...' : 'Verify')
+                )
+              ),
+          })
         )
     ),
 })
 
-export const VerifyForm = Component.provide(VerifyFormNoDeps, Verify.layer)
+export const VerifyForm = Component.provide(VerifyFormNoDeps, [
+  Verify.layer,
+  RenderTurnstile.layer,
+])

@@ -1,9 +1,7 @@
-import type { Html } from 'effect/ui/html'
-import type { Menu } from 'lucide'
+import type { HelperBase } from 'effect/ui/View'
+import type { IconNode } from 'lucide'
 
 import { cn } from 'cn'
-
-type LucideIconNode = typeof Menu
 
 interface IconOptions {
   size?: number
@@ -11,9 +9,9 @@ interface IconOptions {
   className?: string
 }
 
-export const Icon = <Msg>(
-  h: Html.H<Msg>,
-  icon: LucideIconNode,
+export const Icon = <Msg, R = never>(
+  h: { readonly el: HelperBase<Msg, R>['el'] },
+  icon: IconNode,
   { size = 16, strokeWidth = 2, className = '' }: IconOptions = {}
 ) => {
   const children = icon.map(([tag, attributes]) => {
@@ -23,25 +21,26 @@ export const Icon = <Msg>(
 
     switch (tag) {
       case 'path':
-        return h.path.attrs(attrs)
+        return h.el('path').attrs(attrs)
       case 'circle':
-        return h.circle.attrs(attrs)
+        return h.el('circle').attrs(attrs)
       case 'line':
-        return h.line.attrs(attrs)
+        return h.el('line').attrs(attrs)
       case 'polyline':
-        return h.polyline.attrs(attrs)
+        return h.el('polyline').attrs(attrs)
       case 'rect':
-        return h.rect.attrs(attrs)
+        return h.el('rect').attrs(attrs)
       case 'ellipse':
-        return h.ellipse.attrs(attrs)
+        return h.el('ellipse').attrs(attrs)
       case 'polygon':
-        return h.polygon.attrs(attrs)
+        return h.el('polygon').attrs(attrs)
       default:
         return undefined
     }
   })
 
-  return h.svg
+  return h
+    .el('svg')
     .attrs({
       xmlns: 'http://www.w3.org/2000/svg',
       width: String(size),
@@ -54,6 +53,6 @@ export const Icon = <Msg>(
       'stroke-linejoin': 'round',
       'aria-hidden': 'true',
     })
-    .class(cn('shrink-0', className))
+    .attr('class', cn('shrink-0', className))
     .children(children)
 }

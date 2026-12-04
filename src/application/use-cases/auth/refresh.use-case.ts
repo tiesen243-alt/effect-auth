@@ -1,6 +1,3 @@
-import type { Digest } from 'effect/crypto/Digest'
-import type { Signature } from 'effect/crypto/Signature'
-
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as HttpServerRequest from 'effect/http/HttpServerRequest'
@@ -21,7 +18,7 @@ export class RefreshUseCase extends Context.Service<
     ) => Effect.Effect<
       RefreshDto.Output,
       Unauthorized,
-      Digest | Signature | HttpServerRequest.HttpServerRequest
+      HttpServerRequest.HttpServerRequest
     >
   }
 >()('application/use-cases/auth/RefreshUseCase', {

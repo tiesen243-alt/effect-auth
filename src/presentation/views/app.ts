@@ -7,6 +7,7 @@ import * as Head from 'effect/ui/Head'
 import * as Html from 'effect/ui/html/Html'
 import * as HtmlHead from 'effect/ui/html/HtmlHead'
 import * as HtmlServer from 'effect/ui/html/HtmlServer'
+import { ToastProvider } from 'effect/ui/kit/Toast'
 import * as Router from 'effect/ui/Router'
 import * as UiSchema from 'effect/ui/UiSchema'
 import { Loader2 } from 'lucide'
@@ -16,8 +17,10 @@ import { ApiClient } from '@/presentation/api/index.client'
 import { PrivateLayout } from '@/presentation/views/components/layouts/private.layout'
 import { PublicLayout } from '@/presentation/views/components/layouts/public.layout'
 import { Icon } from '@/presentation/views/components/ui/icon'
+import { Toaster } from '@/presentation/views/components/ui/toast'
 import globalsCss from '@/presentation/views/globals.css?url'
 import { IndexPage } from '@/presentation/views/pages/_index'
+import { ForgotPasswordForm } from '@/presentation/views/pages/auth/forgot-password'
 import { LoginForm } from '@/presentation/views/pages/auth/login'
 import { RegisterForm } from '@/presentation/views/pages/auth/register'
 import { VerifyForm } from '@/presentation/views/pages/auth/verify'
@@ -220,76 +223,90 @@ const AppNoDeps = Html.component({
   // -------------------------------------------------------------------------
 
   view: (h, model) =>
-    h.div.class('flex min-h-dvh flex-col font-sans antialiased').children(
-      AppModel.match(model, {
-        Loading: () =>
-          h.main
-            .class(
-              'flex min-h-[calc(100dvh-4rem)] flex-1 items-center justify-center'
-            )
-            .children(Icon(h, Loader2, { className: 'size-8 animate-spin' })),
+    ToastProvider(h, {
+      view: (toastProvider) =>
+        h.div.class('flex min-h-dvh flex-col font-sans antialiased').children(
+          AppModel.match(model, {
+            Loading: () =>
+              h.main
+                .class(
+                  'flex min-h-[calc(100dvh-4rem)] flex-1 items-center justify-center'
+                )
+                .children(
+                  Icon(h, Loader2, { className: 'size-8 animate-spin' })
+                ),
 
-        Guest: ({ route }) =>
-          GuestRoute.match(route, {
-            Index: (r) => IndexPage(h, { key: AppRoute.printPath(r) }),
+            Guest: ({ route }) =>
+              GuestRoute.match(route, {
+                Index: (r) => IndexPage(h, { key: AppRoute.printPath(r) }),
 
-            Verify: (r) =>
-              VerifyForm(h, { key: AppRoute.printPath(r), props: { route } }),
+                Verify: (r) =>
+                  VerifyForm(h, {
+                    key: AppRoute.printPath(r),
+                    props: { route },
+                  }),
+              }),
+
+            LoggedOut: ({ route }) =>
+              PublicLayout(h, { route }).children(
+                PublicRoute.match(route, {
+                  Login: (r) =>
+                    LoginForm(h, {
+                      key: AppRoute.printPath(r),
+                      onEmit: {
+                        LoggedIn: ({ session }) =>
+                          AppMessage.Authenticated({ session }),
+                      },
+                    }),
+
+                  Register: (r) =>
+                    RegisterForm(h, { key: AppRoute.printPath(r) }),
+
+                  ForgotPassword: (r) =>
+                    ForgotPasswordForm(h, { key: AppRoute.printPath(r) }),
+
+                  ResetPassword: (r) =>
+                    VerifyForm(h, {
+                      key: AppRoute.printPath(r),
+                      props: { route },
+                    }),
+                })
+              ),
+
+            LoggedIn: ({ route, session }) =>
+              PrivateLayout(h, { route, session }).children(
+                PrivateRoute.match(route, {
+                  Dashboard: (r) =>
+                    DashboardIndexPage(h, {
+                      key: AppRoute.printPath(r),
+                      props: { session },
+                      onEmit: {
+                        LoggedOut: () => AppMessage.Unauthenticated(),
+                      },
+                    }),
+                })
+              ),
           }),
 
-        LoggedOut: ({ route }) =>
-          PublicLayout(h, { route }).children(
-            PublicRoute.match(route, {
-              Login: (r) =>
-                LoginForm(h, {
-                  key: AppRoute.printPath(r),
-                  onEmit: {
-                    LoggedIn: ({ session }) =>
-                      AppMessage.Authenticated({ session }),
-                  },
-                }),
+          // ---------------------------------------------------------------------
+          // Footer
+          // ---------------------------------------------------------------------
 
-              Register: (r) => RegisterForm(h, { key: AppRoute.printPath(r) }),
-
-              ForgotPassword: (r) =>
-                LoginForm(h, { key: AppRoute.printPath(r) }),
-
-              ResetPassword: (r) =>
-                VerifyForm(h, { key: AppRoute.printPath(r), props: { route } }),
-            })
-          ),
-
-        LoggedIn: ({ route, session }) =>
-          PrivateLayout(h, { route, session }).children(
-            PrivateRoute.match(route, {
-              Dashboard: (r) =>
-                DashboardIndexPage(h, {
-                  key: AppRoute.printPath(r),
-                  props: { session },
-                  onEmit: {
-                    LoggedOut: () => AppMessage.Unauthenticated(),
-                  },
-                }),
-            })
-          ),
-      }),
-
-      // ---------------------------------------------------------------------
-      // Footer
-      // ---------------------------------------------------------------------
-
-      h.footer
-        .class('flex h-16 items-center justify-center border-t bg-card')
-        .children(
-          h.div
-            .class('container')
+          h.footer
+            .class('flex h-16 items-center justify-center border-t bg-card')
             .children(
-              h.p.children(
-                `© ${new Date().getFullYear()} Yuurei Labs. All rights reserved.`
-              )
-            )
-        )
-    ),
+              h.div
+                .class('container')
+                .children(
+                  h.p.children(
+                    `© ${new Date().getFullYear()} Yuurei Labs. All rights reserved.`
+                  )
+                )
+            ),
+
+          Toaster(h, toastProvider)
+        ),
+    }),
 })
 
 // ---------------------------------------------------------------------------
