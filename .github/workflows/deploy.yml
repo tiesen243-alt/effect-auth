@@ -65,6 +65,39 @@ jobs:
       - name: Install cf CLI
         run: bun install --global cf@latest
 
+      - name: Upload secrets
+        id: secrets
+        env:
+          WORKER_NAME: ${{ steps.worker.outputs.name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          put_secret() {
+            local name="$1"
+            local value="$2"
+
+            if [ -z "$value" ]; then
+              echo "Missing secret: $name"
+              return 1
+            fi
+
+            printf '%s' "$value" |
+              cf workers secrets update "$name" \
+                --worker "$WORKER_NAME" \
+                --type secret_text
+          }
+
+          put_secret VITE_APP_NAME "$VITE_APP_NAME"
+          put_secret VITE_APP_URL "$VITE_APP_URL"
+          put_secret CORS_ORIGIN "$CORS_ORIGIN"
+
+          put_secret PRIVATE_KEY_PEM "$PRIVATE_KEY_PEM"
+          put_secret PUBLIC_KEY_PEM "$PUBLIC_KEY_PEM"
+
+          put_secret EMAIL_FROM "$EMAIL_FROM"
+          put_secret RESEND_API_KEY "$RESEND_API_KEY"
+
       - name: Deploy Preview
         id: deploy
         env:
@@ -360,7 +393,7 @@ jobs:
               description: 'Production deployment in progress'
             })
 
-      - name: Upload production secrets
+      - name: Upload secrets
         id: secrets
         env:
           WORKER_NAME: ${{ steps.worker.outputs.name }}
