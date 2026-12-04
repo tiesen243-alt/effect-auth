@@ -1,4 +1,3 @@
-import { cn } from 'cn'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
 import * as Redacted from 'effect/Redacted'
@@ -94,7 +93,7 @@ const validateVerify = (form: typeof VerifyValidation.State.Type) =>
 // The form
 // ---------------------------------------------------------------------------
 
-export const VerifyForm = Html.component({
+const VerifyFormNoDeps = Html.component({
   name: 'presentation/views/pages/auth/VerifyForm',
 
   props: Schema.Struct({ route: AppRoute }),
@@ -108,55 +107,55 @@ export const VerifyForm = Html.component({
   events: VerifyFormEvents,
 
   queries: {},
-})
-  .make({
-    init: ($) => {
-      const { route } = $.props
-      const token = route._tag === 'Verify' ? route.search.token : ''
+}).make({
+  init: ($) => {
+    const { route } = $.props
+    const token = route._tag === 'Verify' ? route.search.token : ''
 
-      return {
-        form: VerifyValidation.init({ token: Redacted.make(token) }),
-        submitting: false,
-      }
-    },
-    update: {
-      SubmittedForm: ($) => {
-        const form = VerifyValidation.submit($.model.form)
-        return Option.match(validateVerify(form).value, {
-          onNone: () => $.evolve({ form }),
-          onSome: (payload) =>
-            $.model.submitting
-              ? $.model
-              : $.set({ form, submitting: true }).run(Verify.make(payload)),
-        })
-      },
+    return {
+      form: VerifyValidation.init({ token: Redacted.make(token) }),
+      submitting: false,
+    }
+  },
 
-      SucceededVerify: ($) =>
-        $.evolve({ submitting: false }).emit(VerifyFormEvents.LogedIn()),
-      FailedVerify: ($, { message }) => ({
-        token: Redacted.make(''),
-        submitting: false,
-        form: VerifyValidation.reject($.model.form, { token: [message] }),
-      }),
+  update: {
+    SubmittedForm: ($) => {
+      const form = VerifyValidation.submit($.model.form)
+      return Option.match(validateVerify(form).value, {
+        onNone: () => $.evolve({ form }),
+        onSome: (payload) =>
+          $.model.submitting
+            ? $.model
+            : $.set({ form, submitting: true }).run(Verify.make(payload)),
+      })
     },
-    view: (h, model) =>
-      h.main.class(cn('container flex-1 py-4')).children(
-        h.form
-          .attr('novalidate', '')
-          .on('submit', VerifyFormMessage.SubmittedForm())
-          .children(
-            FieldSet(h).children(
-              FieldLegend(h).children('Verify your email'),
-              FieldDescription(h).children(
-                'You’re one step away! Verify your email address to complete your account setup.'
-              ),
-              FieldGroup(h).children(
-                Button(h, {
-                  props: { type: 'submit', disabled: model.submitting },
-                }).children(model.submitting ? 'Verifying...' : 'Verify')
-              )
-            )
+
+    SucceededVerify: ($) =>
+      $.evolve({ submitting: false }).emit(VerifyFormEvents.LogedIn()),
+    FailedVerify: ($, { message }) => ({
+      token: Redacted.make(''),
+      submitting: false,
+      form: VerifyValidation.reject($.model.form, { token: [message] }),
+    }),
+  },
+
+  view: (h, model) =>
+    h.form
+      .attr('novalidate', '')
+      .on('submit', VerifyFormMessage.SubmittedForm())
+      .children(
+        FieldSet(h).children(
+          FieldLegend(h).children('Verify your email'),
+          FieldDescription(h).children(
+            'You’re one step away! Verify your email address to complete your account setup.'
+          ),
+          FieldGroup(h).children(
+            Button(h, {
+              props: { type: 'submit', disabled: model.submitting },
+            }).children(model.submitting ? 'Verifying...' : 'Verify')
           )
+        )
       ),
-  })
-  .pipe(Component.provide(Verify.layer))
+})
+
+export const VerifyForm = VerifyFormNoDeps.pipe(Component.provide(Verify.layer))

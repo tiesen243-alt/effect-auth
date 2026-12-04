@@ -1,44 +1,160 @@
-import { cn } from 'cn'
+import * as Effect from 'effect/Effect'
+import * as Option from 'effect/Option'
 import * as Schema from 'effect/Schema'
+import * as Command from 'effect/ui/Command'
+import * as Component from 'effect/ui/Component'
 import * as Head from 'effect/ui/Head'
 import * as Html from 'effect/ui/html/Html'
 import * as HtmlHead from 'effect/ui/html/HtmlHead'
 import * as HtmlServer from 'effect/ui/html/HtmlServer'
-import { NavigationLinks } from 'effect/ui/kit/NavigationLinks'
 import * as Router from 'effect/ui/Router'
 import * as UiSchema from 'effect/ui/UiSchema'
+import { Loader2 } from 'lucide'
 
-import { AppRouter, AppTitle } from '@/presentation/views/app.routes'
-import { Typography } from '@/presentation/views/components/ui/typography'
+import { SessionWithUser } from '@/domain/types'
+import { ApiClient } from '@/presentation/api/index.client'
+import { PrivateLayout } from '@/presentation/views/components/layouts/private.layout'
+import { PublicLayout } from '@/presentation/views/components/layouts/public.layout'
+import { Icon } from '@/presentation/views/components/ui/icon'
 import globalsCss from '@/presentation/views/globals.css?url'
-import { AppRoute } from '@/presentation/views/routes'
+import { IndexPage } from '@/presentation/views/pages/_index'
+import { LoginForm } from '@/presentation/views/pages/auth/login'
+import { VerifyForm } from '@/presentation/views/pages/auth/verify'
+import {
+  AppRoute,
+  PrivateRoute,
+  PublicRoute,
+} from '@/presentation/views/routes'
+
+// ---------------------------------------------------------------------------
+// The model and messages
+// ---------------------------------------------------------------------------
+
+const AppProps = Schema.Struct({
+  route: AppRoute,
+})
+
+const AppModel = UiSchema.TaggedEnum({
+  Loading: { route: AppRoute },
+  LoggedOut: { route: PublicRoute },
+  LoggedIn: {
+    route: PrivateRoute,
+    session: SessionWithUser.fields.user,
+  },
+})
+type AppModel = typeof AppModel.Type
 
 const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
+  Authenticated: { session: SessionWithUser.fields.user },
+  Unauthenticated: {},
 })
 
-const navLinks = (route: AppRoute) => [
-  {
-    label: 'Home',
-    href: AppRoute.Index.href(),
-    active: route._tag === 'Index',
-  },
-  {
-    label: 'About',
-    href: AppRoute.About.href(),
-    active: route._tag === 'About',
-  },
-]
+// ---------------------------------------------------------------------------
+// The route guard
+// ---------------------------------------------------------------------------
 
-export const App = Html.component({
-  name: 'presentation/views/pages/App',
-  props: Schema.Struct({ route: AppRoute }),
-  model: Schema.Struct({ route: AppRoute }),
+const isLoggedOutRoute = Schema.is(PublicRoute)
+const isLoggedInRoute = Schema.is(PrivateRoute)
+
+const guard = (
+  route: AppRoute,
+  session: Option.Option<SessionWithUser['user']>
+): AppModel =>
+  Option.match(session, {
+    onNone: () =>
+      AppModel.LoggedOut({
+        route: isLoggedOutRoute(route) ? route : PublicRoute.Login(),
+      }),
+
+    onSome: (_session) =>
+      AppModel.LoggedIn({
+        route: isLoggedInRoute(route) ? route : PrivateRoute.Dashboard(),
+        session: _session,
+      }),
+  })
+
+const redirected = (model: AppModel, route: AppRoute) =>
+  model.route._tag !== route._tag
+
+// ---------------------------------------------------------------------------
+// The navigation
+// ---------------------------------------------------------------------------
+
+const AppNavigation = Router.navigable(AppRoute)
+
+const redirectTo = (route: AppRoute) =>
+  Router.replace(AppRoute, route).pipe(Command.asNoop)
+
+// ---------------------------------------------------------------------------
+// The session check
+// ---------------------------------------------------------------------------
+
+class CheckSession extends Command.Service<CheckSession>()(
+  'presentation/views/CheckSession',
+  { success: AppMessage }
+) {
+  public static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const apiClient = yield* ApiClient
+
+      return () =>
+        apiClient.auth.whoami().pipe(
+          Effect.match({
+            onSuccess: ({ data }) =>
+              AppMessage.Authenticated({ session: data }),
+
+            onFailure: () => AppMessage.Unauthenticated(),
+          })
+        )
+    })
+  )
+}
+
+// ---------------------------------------------------------------------------
+// The app component
+// ---------------------------------------------------------------------------
+
+const AppNoDeps = Html.component({
+  name: 'presentation/views/App',
+  props: AppProps,
+  model: AppModel,
   message: AppMessage,
 }).make({
-  init: ($) => ({ route: $.props.route }),
+  init: ($) =>
+    $.set(AppModel.Loading({ route: $.props.route })).run(CheckSession.make()),
 
-  update: { ChangedRoute: ($, { route }) => $.evolve({ route }) },
+  update: {
+    ChangedRoute: ($, { route }) => {
+      if ($.model._tag === 'Loading') return AppModel.Loading({ route })
+
+      const session =
+        $.model._tag === 'LoggedIn'
+          ? Option.some($.model.session)
+          : Option.none()
+
+      const next = guard(route, session)
+
+      return redirected(next, route)
+        ? $.set(next).run(redirectTo(next.route))
+        : next
+    },
+
+    Authenticated: ($, { session }) =>
+      $.set(
+        AppModel.LoggedIn({
+          route: PrivateRoute.Dashboard(),
+          session,
+        })
+      ).run(AppNavigation.Dashboard.replace().pipe(Command.asNoop)),
+
+    Unauthenticated: ($) =>
+      $.set(
+        AppModel.LoggedOut({
+          route: PublicRoute.Index(),
+        })
+      ).run(AppNavigation.Index.replace().pipe(Command.asNoop)),
+  },
 
   subscriptions: ({ model }) => [
     Router.subscription(AppRoute, model.route, (route) =>
@@ -46,88 +162,122 @@ export const App = Html.component({
     ),
   ],
 
+  // -------------------------------------------------------------------------
+  // Document head
+  // -------------------------------------------------------------------------
+
   head: ({ model }) => [
     HtmlHead.lang('en'),
-    Head.title(AppTitle(model.route)),
+
+    Head.title(
+      model.route._tag === 'Index'
+        ? `${import.meta.env.VITE_APP_NAME}`
+        : `${model.route._tag.replace(
+            /(?<lower>[a-z0-9])(?<upper>[A-Z])/gu,
+            '$<lower> $<upper>'
+          )} | ${import.meta.env.VITE_APP_NAME}`
+    ),
 
     HtmlHead.link({
       rel: 'preconnect',
       href: 'https://fonts.googleapis.com',
     }),
-    HtmlHead.link({ rel: 'preconnect', href: 'https://fonts.gstatic.com' }),
+
+    HtmlHead.link({
+      rel: 'preconnect',
+      href: 'https://fonts.gstatic.com',
+    }),
+
     HtmlHead.link({
       rel: 'stylesheet',
       href: 'https://fonts.googleapis.com/css2?family=Geist+Mono:ital,wght@0,100..900;1,100..900&family=Geist:ital,wght@0,100..900;1,100..900&display=swap',
     }),
-    HtmlHead.link({ rel: 'stylesheet', href: globalsCss }),
+
+    HtmlHead.link({
+      rel: 'stylesheet',
+      href: globalsCss,
+    }),
   ],
 
-  view: (h, { route }) =>
-    h.div.class(cn('flex min-h-dvh flex-col font-sans antialiased')).children(
-      h.header
-        .class(
-          cn('border-b bg-popover/70 backdrop-blur-sm backdrop-saturate-150')
-        )
-        .children(
-          NavigationLinks(h, {
-            view: (p) =>
-              p
-                .root(
-                  h.nav.class(
-                    cn('container flex h-14 items-center justify-between')
-                  )
-                )
-                .children(
-                  Typography(h, { variant: 'h3', as: 'a' })
-                    .attr('href', AppRoute.Index.href())
-                    .children('Yuurei'),
-                  p
-                    .list(
-                      h.ul.class(cn('flex items-center justify-between gap-4'))
-                    )
-                    .children(
-                      navLinks(route).map(({ href, label, active }) =>
-                        p.item(h.li.key(href)).children(
-                          p
-                            .link({ element: h.a.attr('href', href), active })
-                            .children(
-                              Typography(h, {
-                                as: 'span',
-                                className: active
-                                  ? 'text-foreground underline'
-                                  : 'text-muted-foreground hover:text-foreground',
-                              }).children(label)
-                            )
-                        )
-                      ),
+  // -------------------------------------------------------------------------
+  // View
+  // -------------------------------------------------------------------------
 
-                      p.item(h.li).children(
-                        p.link({
-                          element: h.a
-                            .attr('href', '/api/docs')
-                            .attr('target', '_blank')
-                            .attr('rel', 'noopener noreferrer')
-                            .children(
-                              Typography(h, {
-                                as: 'span',
-                                className:
-                                  'text-muted-foreground hover:text-foreground',
-                              }).children('Docs')
-                            ),
-                        })
-                      )
-                    )
-                ),
-          })
-        ),
+  view: (h, model) =>
+    h.div.class('flex min-h-dvh flex-col font-sans antialiased').children(
+      AppModel.match(model, {
+        Loading: () =>
+          h.main
+            .class(
+              'flex min-h-[calc(100dvh-4rem)] flex-1 items-center justify-center'
+            )
+            .children(
+              Icon(h, Loader2, {
+                className: 'size-8 animate-spin',
+              })
+            ),
 
-      AppRouter(h, route),
+        LoggedOut: ({ route }) =>
+          PublicLayout(h, { route }).children(
+            PublicRoute.match(route, {
+              Index: (r) =>
+                IndexPage(h, {
+                  key: AppRoute.printPath(r),
+                }),
+
+              Login: (r) =>
+                LoginForm(h, {
+                  key: AppRoute.printPath(r),
+                  onEmit: {
+                    LoggedIn: ({ session }) =>
+                      AppMessage.Authenticated({ session }),
+                  },
+                }),
+
+              Verify: (r) =>
+                VerifyForm(h, {
+                  key: AppRoute.printPath(r),
+                  props: { route },
+                }),
+
+              ForgotPassword: (r) =>
+                LoginForm(h, {
+                  key: AppRoute.printPath(r),
+                }),
+
+              ResetPassword: (r) =>
+                VerifyForm(h, {
+                  key: AppRoute.printPath(r),
+                  props: { route },
+                }),
+            })
+          ),
+
+        LoggedIn: ({ route, session }) =>
+          PrivateLayout(h, { route, session }).children(
+            PrivateRoute.match(route, {
+              Dashboard: (r) =>
+                IndexPage(h, {
+                  key: AppRoute.printPath(r),
+                }),
+
+              Account: (r) =>
+                IndexPage(h, {
+                  key: AppRoute.printPath(r),
+                }),
+            })
+          ),
+      }),
+
+      // ---------------------------------------------------------------------
+      // Footer
+      // ---------------------------------------------------------------------
 
       h.footer
-        .class(cn('border-t bg-card py-8'))
+        .class('flex h-16 items-center justify-center border-t bg-card')
         .children(
           h.div
-            .class(cn('container'))
+            .class('container')
             .children(
               h.p.children(
                 `© ${new Date().getFullYear()} Yuurei Labs. All rights reserved.`
@@ -136,6 +286,16 @@ export const App = Html.component({
         )
     ),
 })
+
+// ---------------------------------------------------------------------------
+// The app with dependencies
+// ---------------------------------------------------------------------------
+
+export const App = AppNoDeps.pipe(Component.provide(CheckSession.layer))
+
+// ---------------------------------------------------------------------------
+// The HTML document
+// ---------------------------------------------------------------------------
 
 export function document(
   page: HtmlServer.Rendered<typeof App.model.Type>

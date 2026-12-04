@@ -15,7 +15,7 @@ export namespace RegisterDto {
   export const Input = Schema.Struct({
     username: Schema.String,
     email: Email,
-    password: Password,
+    password: Schema.Redacted(Password),
   })
   export type Input = typeof Input.Type
 

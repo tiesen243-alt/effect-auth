@@ -1,4 +1,3 @@
-import { cn } from 'cn'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import * as Command from 'effect/ui/Command'
@@ -52,7 +51,7 @@ export const IndexPage = Html.component({
       UserLoadFailed: ($) => $.model,
     },
     view: (h, model) =>
-      h.main.class(cn('container flex flex-1 flex-col gap-4 py-4')).children(
+      h.section.class('container flex flex-1 flex-col gap-4 py-4').children(
         Typography(h, { variant: 'h3', as: 'h1' }).children(
           model.user ? `Hello, ${model.user.username}` : 'Loading...'
         ),

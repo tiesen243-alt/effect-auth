@@ -1,4 +1,3 @@
-import { cn } from 'cn'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
 import * as Redacted from 'effect/Redacted'
@@ -10,10 +9,12 @@ import * as UiSchema from 'effect/ui/UiSchema'
 import * as Validation from 'effect/ui/Validation'
 
 import { LoginDto } from '@/application/dtos/auth/login.dto'
+import { SessionWithUser } from '@/domain/types'
 import { ApiClient } from '@/presentation/api/index.client'
 import { Button } from '@/presentation/views/components/ui/button'
 import {
   Field,
+  FieldContent,
   FieldDescription,
   FieldError,
   FieldGroup,
@@ -22,6 +23,7 @@ import {
   FieldSet,
 } from '@/presentation/views/components/ui/field'
 import { Input } from '@/presentation/views/components/ui/input'
+import { AppRoute } from '@/presentation/views/routes'
 
 // ---------------------------------------------------------------------------
 // The service the form calls
@@ -80,15 +82,17 @@ const LoginFormMessage = UiSchema.TaggedEnum({
 
   SubmittedForm: {},
 
-  SucceededLogin: {},
+  SucceededLogin: {
+    session: SessionWithUser.fields.user,
+  },
   FailedLogin: {
     field: LoginRejected.fields.field,
     message: Schema.String,
   },
 })
 
-const LoginFormEvents = UiSchema.TaggedEnum({
-  LogedIn: {},
+export const LoginFormEvents = UiSchema.TaggedEnum({
+  LoggedIn: { session: SessionWithUser.fields.user },
 })
 
 export class Login extends Command.Service<Login>()(
@@ -106,11 +110,15 @@ export class Login extends Command.Service<Login>()(
       const apiClient = yield* ApiClient
 
       return (payload) =>
-        Effect.match(apiClient.auth.login({ payload }), {
-          onSuccess: () => LoginFormMessage.SucceededLogin(),
-          onFailure: ({ message }) =>
-            LoginFormMessage.FailedLogin({ field: 'password', message }),
-        })
+        apiClient.auth.login({ payload }).pipe(
+          Effect.flatMap(() => apiClient.auth.whoami()),
+          Effect.match({
+            onSuccess: ({ data }) =>
+              LoginFormMessage.SucceededLogin({ session: data }),
+            onFailure: ({ message }) =>
+              LoginFormMessage.FailedLogin({ field: 'password', message }),
+          })
+        )
     })
   )
 }
@@ -122,7 +130,7 @@ const validateLogin = (form: typeof LoginValidation.State.Type) =>
 // The form
 // ---------------------------------------------------------------------------
 
-export const LoginForm = Html.component({
+const LoginFormNoDeps = Html.component({
   name: 'presentation/views/pages/auth/LoginForm',
 
   model: Schema.Struct({
@@ -134,107 +142,123 @@ export const LoginForm = Html.component({
   events: LoginFormEvents,
 
   queries: {},
-})
-  .make({
-    init: () => ({
-      form: LoginValidation.init({ email: '', password: Redacted.make('') }),
-      submitting: false,
-    }),
-    update: {
-      UpdatedField: ($, { name, value }) =>
-        $.model.submitting
-          ? $.model
-          : $.evolve({
-              form: (form) => LoginValidation.change(form, name, value),
-            }),
-      UpdatedSecret: ($, { name, value }) =>
-        $.model.submitting
-          ? $.model
-          : $.evolve({
-              form: (form) => LoginValidation.change(form, name, value),
-            }),
-      SubmittedForm: ($) => {
-        const form = LoginValidation.submit($.model.form)
-        return Option.match(validateLogin(form).value, {
-          onNone: () => $.evolve({ form }),
-          onSome: (credentials) =>
-            $.model.submitting
-              ? $.model
-              : $.set({ form, submitting: true }).run(Login.make(credentials)),
-        })
-      },
-      SucceededLogin: ($) =>
-        $.evolve({ submitting: false }).emit(LoginFormEvents.LogedIn()),
-      FailedLogin: ($, { message }) => ({
-        submitting: false,
-        form: LoginValidation.reject($.model.form, { password: [message] }),
-      }),
-    },
-    view: (h, model) => {
-      const { fields } = validateLogin(model.form)
-
-      const row = (
-        name: typeof TextFieldName.Type | typeof SecretFieldName.Type,
-        label: string,
-        type: string,
-        placeholder: string,
-        onInput: (value: string) => typeof LoginFormMessage.Type
-      ) => {
-        const field = fields[name]
-        const value = Redacted.isRedacted(field.value)
-          ? Redacted.value(field.value)
-          : field.value
-
-        return Field(h).children(
-          FieldLabel(h).id(name).children(label),
-          Input(h, {
-            props: { value, disabled: model.submitting },
-            onUpdate: (e) => onInput(e.value),
-          }).attrs({
-            type,
-            placeholder,
-            'aria-invalid': field._tag === 'Invalid' ? 'true' : undefined,
-            'aria-required': field.required ? 'true' : undefined,
+}).make({
+  init: () => ({
+    form: LoginValidation.init({ email: '', password: Redacted.make('') }),
+    submitting: false,
+  }),
+  update: {
+    UpdatedField: ($, { name, value }) =>
+      $.model.submitting
+        ? $.model
+        : $.evolve({
+            form: (form) => LoginValidation.change(form, name, value),
           }),
-          field._tag === 'Invalid' && FieldError(h, { errors: field.errors })
-        )
-      }
 
-      const text = (
-        name: typeof TextFieldName.Type,
-        label: string,
-        type: string,
-        placeholder: string
-      ) =>
-        row(name, label, type, placeholder, (value) =>
-          LoginFormMessage.UpdatedField({ name, value })
-        )
+    UpdatedSecret: ($, { name, value }) =>
+      $.model.submitting
+        ? $.model
+        : $.evolve({
+            form: (form) => LoginValidation.change(form, name, value),
+          }),
 
-      const secret = (name: typeof SecretFieldName.Type, label: string) =>
-        row(name, label, 'password', '********', (value) =>
-          LoginFormMessage.UpdatedSecret({ name, value: Redacted.make(value) })
-        )
-
-      return h.main.class(cn('container flex-1 py-4')).children(
-        h.form
-          .attr('novalidate', '')
-          .on('submit', LoginFormMessage.SubmittedForm())
-          .children(
-            FieldSet(h).children(
-              FieldLegend(h).children('Login'),
-              FieldDescription(h).children(
-                'Fill in your credentials to access your account!'
-              ),
-              FieldGroup(h).children(
-                text('email', 'Email', 'email', 'yuurei@example.com'),
-                secret('password', 'Password'),
-                Button(h, {
-                  props: { type: 'submit', disabled: model.submitting },
-                }).children(model.submitting ? 'Logging in…' : 'Login')
-              )
-            )
-          )
-      )
+    SubmittedForm: ($) => {
+      const form = LoginValidation.submit($.model.form)
+      return Option.match(validateLogin(form).value, {
+        onNone: () => $.evolve({ form }),
+        onSome: (credentials) =>
+          $.model.submitting
+            ? $.model
+            : $.set({ form, submitting: true }).run(Login.make(credentials)),
+      })
     },
-  })
-  .pipe(Component.provide(Login.layer))
+
+    SucceededLogin: ($, { session }) =>
+      $.evolve({ submitting: false }).emit(
+        LoginFormEvents.LoggedIn({ session })
+      ),
+
+    FailedLogin: ($, { message }) => ({
+      submitting: false,
+      form: LoginValidation.reject($.model.form, { password: [message] }),
+    }),
+  },
+
+  view: (h, model) => {
+    const { fields } = validateLogin(model.form)
+
+    const emailField = () => {
+      const field = fields.email
+      const { value } = field
+
+      return Field(h).children(
+        FieldLabel(h).id('email').children('Email'),
+
+        Input(h, {
+          props: { value, disabled: model.submitting },
+          onUpdate: (e) =>
+            LoginFormMessage.UpdatedField({ name: 'email', value: e.value }),
+        }).attrs({
+          type: 'email',
+          placeholder: 'yuurei@example.com',
+          'aria-invalid': field._tag === 'Invalid' ? 'true' : undefined,
+          'aria-required': field.required ? 'true' : undefined,
+        }),
+        field._tag === 'Invalid' && FieldError(h, { errors: field.errors })
+      )
+    }
+
+    const passwordField = () => {
+      const field = fields.password
+      const value = Redacted.value(field.value)
+
+      return Field(h).children(
+        FieldContent(h, { className: 'flex-row justify-between' }).children(
+          FieldLabel(h).id('password').children('Password'),
+          FieldDescription(h).children(
+            'Forgot your password? ',
+            h.a
+              .attr('href', AppRoute.ForgotPassword.href())
+              .attr('tabIndex', '-1')
+              .children('Reset here')
+          )
+        ),
+        Input(h, {
+          props: { value, disabled: model.submitting },
+          onUpdate: (e) =>
+            LoginFormMessage.UpdatedSecret({
+              name: 'password',
+              value: Redacted.make(e.value),
+            }),
+        }).attrs({
+          type: 'password',
+          placeholder: '********',
+          'aria-invalid': field._tag === 'Invalid' ? 'true' : undefined,
+          'aria-required': field.required ? 'true' : undefined,
+        }),
+        field._tag === 'Invalid' && FieldError(h, { errors: field.errors })
+      )
+    }
+
+    return h.form
+      .attr('novalidate', '')
+      .on('submit', LoginFormMessage.SubmittedForm())
+      .children(
+        FieldSet(h).children(
+          FieldLegend(h).children('Login'),
+          FieldDescription(h).children(
+            'Fill in your credentials to access your account!'
+          ),
+          FieldGroup(h).children(
+            emailField(),
+            passwordField(),
+            Button(h, {
+              props: { type: 'submit', disabled: model.submitting },
+            }).children(model.submitting ? 'Logging in…' : 'Login')
+          )
+        )
+      )
+  },
+})
+
+export const LoginForm = LoginFormNoDeps.pipe(Component.provide(Login.layer))
