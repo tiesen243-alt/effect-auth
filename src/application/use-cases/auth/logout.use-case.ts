@@ -1,3 +1,4 @@
+import { cache } from 'cloudflare:workers'
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as HttpServerRequest from 'effect/http/HttpServerRequest'
@@ -47,6 +48,9 @@ export class LogoutUseCase extends Context.Service<
         if (parts.length !== 2) return yield* Effect.fail(new Unauthorized())
 
         yield* sessionRepository.deleteById(parts[0])
+        yield* Effect.tryPromise(() =>
+          cache.purge({ pathPrefixes: ['/api/auth/whoami'] })
+        ).pipe(Effect.orElseSucceed(() => null))
 
         return null satisfies LogoutDto.Output
       }),
