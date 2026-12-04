@@ -61,7 +61,7 @@ const LoginValidation = Validation.make(
       ],
     },
   },
-  { mode: 'onChange', errors: 'all' }
+  { mode: 'onBlur', errors: 'all' }
 )
 
 // ---------------------------------------------------------------------------
@@ -105,8 +105,8 @@ export class Login extends Command.Service<Login>()(
     Effect.gen(function* () {
       const apiClient = yield* ApiClient
 
-      return (credentials) =>
-        Effect.match(apiClient.auth.login({ payload: credentials }), {
+      return (payload) =>
+        Effect.match(apiClient.auth.login({ payload }), {
           onSuccess: () => LoginFormMessage.SucceededLogin(),
           onFailure: ({ message }) =>
             LoginFormMessage.FailedLogin({ field: 'password', message }),

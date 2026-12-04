@@ -10,9 +10,13 @@ import type {
 } from '@/domain/entities/verification.entity'
 
 export interface IVerificationRepository extends IBaseRepository<Verification> {
-  findWithUser: (
+  readonly findWithUser: (
     id: VerificationId
   ) => Effect<{ verification: Verification; user: User } | null>
+
+  readonly findByEmail: (
+    email: string
+  ) => Effect<{ username: User['username']; verification: Verification } | null>
 }
 
 export class VerificationRepository extends Context.Service<

@@ -8,7 +8,7 @@ import { scrypt } from 'node:crypto'
 import { PasswordService } from '@/application/ports/services/password.service'
 import { constantTimeEqual } from '@/shared/crypto'
 
-export const scryptPasswordService = ({
+export const ScryptPasswordService = ({
   secret = env.PRIVATE_KEY_PEM,
   dkLen = 64,
   ...config

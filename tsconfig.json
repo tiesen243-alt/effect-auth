@@ -12,7 +12,8 @@
       "effect/ui/html/HtmlServerViteDocument"
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@emails/*": ["./emails/*"]
     },
 
     // Bundler mode
@@ -33,6 +34,6 @@
     "noUnusedParameters": false,
     "noPropertyAccessFromIndexSignature": false
   },
-  "include": ["src", ".cloudflare/types/index.d.ts"],
+  "include": ["src", "emails", ".cloudflare/types/index.d.ts"],
   "exclude": ["node_modules", "dist"]
 }

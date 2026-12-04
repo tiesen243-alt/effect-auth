@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 
@@ -39,6 +39,27 @@ export const drizzleVerificationRepository = Layer.effect(
         return {
           verification: new Verification(row.verification),
           user: new User(row.user),
+        }
+      }),
+
+      findByEmail: Effect.fn(function* (email) {
+        const [row] = yield* db
+          .select({
+            username: users.username,
+            verification: verifications,
+          })
+          .from(verifications)
+          .innerJoin(users, eq(users.id, verifications.userId))
+          .where(
+            and(eq(users.email, email), eq(verifications.type, 'verify_email'))
+          )
+          .limit(1)
+          .pipe(Effect.orDie)
+        if (!row) return null
+
+        return {
+          username: row.username,
+          verification: new Verification(row.verification),
         }
       }),
     })

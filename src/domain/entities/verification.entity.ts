@@ -35,4 +35,11 @@ export class Verification extends Schema.TaggedClass<Verification>()(
       createdAt: new Date(),
     })
   })
+
+  public update(override: Partial<Pick<Verification, 'token' | 'expiresAt'>>) {
+    return new Verification({
+      ...structuredClone(this),
+      ...override,
+    })
+  }
 }

@@ -48,7 +48,7 @@ export class LogoutUseCase extends Context.Service<
 
         yield* sessionRepository.deleteById(parts[0])
 
-        return null
+        return null satisfies LogoutDto.Output
       }),
     }
   }),

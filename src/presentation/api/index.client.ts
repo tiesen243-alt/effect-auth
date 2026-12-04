@@ -10,11 +10,7 @@ import * as Schedule from 'effect/Schedule'
 
 import { Api } from '@/presentation/api'
 import { AuthMiddleware } from '@/presentation/http/middleware/auth.middleware'
-
-const getBaseUrl = () => {
-  if (typeof window !== 'undefined') return window.location.origin
-  return `http://localhost:${process.env.PORT ?? 3000}`
-}
+import { getBaseUrl } from '@/shared/utils'
 
 export class ApiClient extends Context.Service<
   ApiClient,

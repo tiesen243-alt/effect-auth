@@ -31,7 +31,7 @@ export class WhoamiUseCase extends Context.Service<
         })
         if (!user) return yield* Effect.fail(new Unauthorized())
 
-        return user
+        return user satisfies WhoamiDto.Output
       }),
     }
   }),

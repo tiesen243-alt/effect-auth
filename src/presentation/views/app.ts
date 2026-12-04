@@ -8,9 +8,10 @@ import { NavigationLinks } from 'effect/ui/kit/NavigationLinks'
 import * as Router from 'effect/ui/Router'
 import * as UiSchema from 'effect/ui/UiSchema'
 
+import { AppRouter, AppTitle } from '@/presentation/views/app.routes'
 import { Typography } from '@/presentation/views/components/ui/typography'
 import globalsCss from '@/presentation/views/globals.css?url'
-import { AppRoute, AppRouter, AppTitle } from '@/presentation/views/routes'
+import { AppRoute } from '@/presentation/views/routes'
 
 const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },

@@ -65,7 +65,11 @@ export class LoginUseCase extends Context.Service<
           userRole: result.user.role,
         })
 
-        return { accessToken, refreshToken, expiresAt }
+        return {
+          accessToken,
+          refreshToken,
+          expiresAt,
+        } satisfies LoginDto.Output
       }),
     }
   }),

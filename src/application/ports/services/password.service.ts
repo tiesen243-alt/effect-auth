@@ -6,6 +6,7 @@ export class PasswordService extends Context.Service<
   PasswordService,
   {
     readonly hash: (password: string) => Effect<string>
+
     readonly verify: (
       password: string,
       hashedPassword: string

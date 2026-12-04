@@ -1,6 +1,8 @@
+import { renderEmail } from '@emails/utils'
 import * as Context from 'effect/Context'
 import * as Digest from 'effect/crypto/Digest'
 import * as SecureRandom from 'effect/crypto/SecureRandom'
+import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
 import * as Base64Url from 'effect/encoding/Base64Url'
 import * as Layer from 'effect/Layer'
@@ -10,12 +12,14 @@ import type { RegisterDto } from '@/application/dtos/auth/register.dto'
 import { AccountRepository } from '@/application/ports/repositories/account.repository'
 import { UserRepository } from '@/application/ports/repositories/user.repository'
 import { VerificationRepository } from '@/application/ports/repositories/verification.repository'
+import { EmailService } from '@/application/ports/services/email.service'
 import { PasswordService } from '@/application/ports/services/password.service'
 import { Account } from '@/domain/entities/account.entity'
 import { User } from '@/domain/entities/user.entity'
 import { Verification } from '@/domain/entities/verification.entity'
 import { UserAlreadyExits } from '@/domain/errors/auth.error'
-import { getGravatarUrl, withTransaction } from '@/shared/utils'
+import { withTransaction } from '@/shared/transaction'
+import { getBaseUrl, getGravatarUrl } from '@/shared/utils'
 
 export class RegisterUseCase extends Context.Service<
   RegisterUseCase,
@@ -31,6 +35,8 @@ export class RegisterUseCase extends Context.Service<
     const verificationRepository = yield* VerificationRepository
 
     const passwordService = yield* PasswordService
+    const emailService = yield* EmailService
+
     const secureRandom = yield* SecureRandom.SecureRandom
     const digest = yield* Digest.Digest
 
@@ -59,14 +65,16 @@ export class RegisterUseCase extends Context.Service<
           password: hashedPassword,
         })
 
-        const token = yield* secureRandom.randomBytes(32)
-        const tokenHash = yield* digest.digest(Digest.sha256, token)
+        const tokenRaw = yield* secureRandom.randomBytes(32)
+        const token = yield* digest.digest(Digest.sha256, tokenRaw)
 
+        const now = yield* DateTime.now
+        const expiresAt = DateTime.toDate(DateTime.add(now, { minutes: 5 }))
         const verification = yield* Verification.create({
           userId: newUser.id,
           type: 'verify_email',
-          token: tokenHash,
-          expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+          token,
+          expiresAt,
         })
 
         yield* Effect.gen(function* () {
@@ -75,8 +83,16 @@ export class RegisterUseCase extends Context.Service<
           yield* verificationRepository.save(verification)
         }).pipe(withTransaction)
 
-        const tokenString = Base64Url.encode(token)
-        yield* Effect.log(`token=${verification.id}.${tokenString}`)
+        const tokenString = Base64Url.encode(tokenRaw)
+        const verifyUrl = new URL('/auth/verify', getBaseUrl())
+        verifyUrl.searchParams.set('token', `${verification.id}.${tokenString}`)
+
+        const emailTemplate = yield* renderEmail({
+          template: 'welcome',
+          data: { username, verifyUrl: verifyUrl.toString() },
+        })
+
+        yield* emailService.send({ to: [email], ...emailTemplate })
 
         return { userId: newUser.id } satisfies RegisterDto.Output
       }),

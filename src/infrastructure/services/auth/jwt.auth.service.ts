@@ -19,7 +19,7 @@ import {
   hashSecret,
 } from '@/shared/crypto'
 
-export const authService = Layer.effect(
+export const JwtAuthService = Layer.effect(
   AuthService,
   Effect.gen(function* () {
     const sessionRepository = yield* SessionRepository

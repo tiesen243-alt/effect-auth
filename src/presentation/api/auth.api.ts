@@ -5,6 +5,7 @@ import { LoginDto } from '@/application/dtos/auth/login.dto'
 import { LogoutDto } from '@/application/dtos/auth/logout.dto'
 import { RefreshDto } from '@/application/dtos/auth/refresh.dto'
 import { RegisterDto } from '@/application/dtos/auth/register.dto'
+import { ResendVerifyEmailDto } from '@/application/dtos/auth/resend-verify-email.dto'
 import { VerifyEmailDto } from '@/application/dtos/auth/verify-email.dto'
 import { WhoamiDto } from '@/application/dtos/auth/whoami.dto'
 import {
@@ -53,7 +54,12 @@ export class AuthApi extends HttpApiGroup.make('auth')
     })
   )
 
-  .add(HttpApiEndpoint.post('resend-verify-email', '/verify-email/resend'))
+  .add(
+    HttpApiEndpoint.post('resend-verify-email', '/verify-email/resend', {
+      payload: ResendVerifyEmailDto.Input,
+      success: ResendVerifyEmailDto,
+    })
+  )
 
   .add(
     HttpApiEndpoint.get('whoami', '/whoami', {

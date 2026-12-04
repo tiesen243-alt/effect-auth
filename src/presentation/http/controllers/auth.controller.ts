@@ -6,12 +6,14 @@ import { LoginDto } from '@/application/dtos/auth/login.dto'
 import { LogoutDto } from '@/application/dtos/auth/logout.dto'
 import { RefreshDto } from '@/application/dtos/auth/refresh.dto'
 import { RegisterDto } from '@/application/dtos/auth/register.dto'
+import { ResendVerifyEmailDto } from '@/application/dtos/auth/resend-verify-email.dto'
 import { VerifyEmailDto } from '@/application/dtos/auth/verify-email.dto'
 import { WhoamiDto } from '@/application/dtos/auth/whoami.dto'
 import { LoginUseCase } from '@/application/use-cases/auth/login.use-case'
 import { LogoutUseCase } from '@/application/use-cases/auth/logout.use-case'
 import { RefreshUseCase } from '@/application/use-cases/auth/refresh.use-case'
 import { RegisterUseCase } from '@/application/use-cases/auth/register.use-case'
+import { ResendVerifyEmailUseCase } from '@/application/use-cases/auth/resend-verify-email.use-case'
 import { VerifyEmailUseCase } from '@/application/use-cases/auth/verify-email.use-case'
 import { WhoamiUseCase } from '@/application/use-cases/auth/whoami.use-case'
 import { NotImplUseCase } from '@/application/use-cases/not-impl.use-case'
@@ -100,6 +102,13 @@ export const AuthController = HttpApiBuilder.group(Api, 'auth', (handlers) =>
       Effect.map(
         WhoamiUseCase.use((s) => s.execute()),
         (data) => new WhoamiDto({ data })
+      )
+    )
+
+    .handle('resend-verify-email', ({ payload }) =>
+      Effect.map(
+        ResendVerifyEmailUseCase.use((s) => s.execute(payload)),
+        (data) => new ResendVerifyEmailDto({ data })
       )
     )
 

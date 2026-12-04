@@ -1,37 +1,13 @@
 import * as Digest from 'effect/crypto/Digest'
 import * as Effect from 'effect/Effect'
 import * as Hex from 'effect/encoding/Hex'
-import * as Schema from 'effect/Schema'
 
-import { Drizzle } from '@/infrastructure/persistence/drizzle/drizzle.client'
-
-class TransactionRollbackError extends Schema.TaggedError<TransactionRollbackError>()(
-  'TransactionRollbackError',
-  {}
-) {
-  public override readonly message = 'Rollback'
+export const getBaseUrl = () => {
+  if (typeof window !== 'undefined') return window.location.origin
+  if (import.meta.env.VITE_APP_URL)
+    return `https://${import.meta.env.VITE_APP_URL}`
+  return `http://localhost:${process.env.PORT ?? 3000}`
 }
-
-export const withTransaction = Effect.fn(function* <A, E, R>(
-  effect:
-    | Effect.Effect<A, E, R>
-    | ((
-        rollback: () => Effect.Effect<void, TransactionRollbackError>
-      ) => Effect.Effect<A, E, R>)
-) {
-  const maybeDrizzle = yield* Effect.serviceOption(Drizzle)
-  const rollback = () => new TransactionRollbackError()
-
-  if (maybeDrizzle._tag === 'Some') {
-    return yield* maybeDrizzle.value.transaction((tx) => {
-      const _effect = typeof effect === 'function' ? effect(rollback) : effect
-      return _effect.pipe(Effect.provideService(Drizzle, tx))
-    })
-  }
-
-  if (typeof effect === 'function') return yield* effect(rollback)
-  return yield* effect
-}, Effect.orDie)
 
 export const getGravatarUrl = Effect.fn(function* (email: string) {
   const digest = yield* Digest.Digest
