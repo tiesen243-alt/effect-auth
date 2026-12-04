@@ -39,22 +39,18 @@ export const DashboardIndexEvents = UiSchema.TaggedEnum({
 
 class Logout extends Command.Service<Logout>()(
   'presentation/views/pages/dashboard/Logout',
-  {
-    success: DashboardIndexMessage,
-  }
+  { success: DashboardIndexMessage }
 ) {
   public static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const apiClient = yield* ApiClient
 
       return () =>
-        apiClient.auth.logout().pipe(
-          Effect.match({
-            onSuccess: () => DashboardIndexMessage.SucceededLogout(),
-            onFailure: ({ message }) =>
-              DashboardIndexMessage.FailedLogout({ message }),
-          })
-        )
+        Effect.match(apiClient.auth.logout(), {
+          onSuccess: () => DashboardIndexMessage.SucceededLogout(),
+          onFailure: ({ message }) =>
+            DashboardIndexMessage.FailedLogout({ message }),
+        })
     })
   )
 }
@@ -65,7 +61,7 @@ const DashboardIndexPageNoDeps = Html.component({
   model: Schema.Struct({
     session: Schema.optional(SessionWithUser.fields.user),
     loggingOut: Schema.Boolean,
-    error: Schema.optional(Schema.String),
+    message: Schema.optional(Schema.String),
   }),
 
   props: Schema.Struct({
@@ -85,19 +81,19 @@ const DashboardIndexPageNoDeps = Html.component({
     Logout: ($) =>
       $.model.loggingOut
         ? $.model
-        : $.set({
-            loggingOut: true,
-            error: undefined,
-          }).run(Logout.make()),
+        : $.set({ loggingOut: true, message: undefined }).run(Logout.make()),
 
-    SucceededLogout: ($) =>
-      $.evolve({ loggingOut: false }).emit(DashboardIndexEvents.LoggedOut()),
+    SucceededLogout: ($) => {
+      console.log('success')
+      return $.evolve({ loggingOut: false }).emit(
+        DashboardIndexEvents.LoggedOut()
+      )
+    },
 
-    FailedLogout: ($) =>
-      $.evolve({
-        loggingOut: false,
-        error: 'Unable to logout. Please try again.',
-      }),
+    FailedLogout: ($, { message }) => {
+      console.log('errro')
+      return $.evolve({ loggingOut: false, message })
+    },
   },
 
   view: (h, model) =>
@@ -193,7 +189,7 @@ const DashboardIndexPageNoDeps = Html.component({
 
                 Typography(h)
                   .class('text-center text-sm text-destructive')
-                  .children(model.error ?? '')
+                  .children(model.message ?? '')
               )
             )
           ),

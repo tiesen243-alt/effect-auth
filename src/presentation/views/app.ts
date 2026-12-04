@@ -166,11 +166,9 @@ const AppNoDeps = Html.component({
       const { route } = $.model
       if (isGuestRoute(route)) return AppModel.Guest({ route })
 
-      return $.set(
-        AppModel.LoggedOut({
-          route: PublicRoute.Login(),
-        })
-      ).run(AppNavigation.Login.replace().pipe(Command.asNoop))
+      return $.set(AppModel.LoggedOut({ route: PublicRoute.Login() })).run(
+        AppNavigation.Login.replace().pipe(Command.asNoop)
+      )
     },
   },
 
@@ -229,18 +227,11 @@ const AppNoDeps = Html.component({
             .class(
               'flex min-h-[calc(100dvh-4rem)] flex-1 items-center justify-center'
             )
-            .children(
-              Icon(h, Loader2, {
-                className: 'size-8 animate-spin',
-              })
-            ),
+            .children(Icon(h, Loader2, { className: 'size-8 animate-spin' })),
 
         Guest: ({ route }) =>
           GuestRoute.match(route, {
-            Index: (r) =>
-              IndexPage(h, {
-                key: AppRoute.printPath(r),
-              }),
+            Index: (r) => IndexPage(h, { key: AppRoute.printPath(r) }),
 
             Verify: (r) =>
               VerifyForm(h, { key: AppRoute.printPath(r), props: { route } }),
