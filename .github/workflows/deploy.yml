@@ -1,0 +1,526 @@
+name: Deploy
+
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - closed
+
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  # --------------------------------------------------
+  # Preview deployment
+  # --------------------------------------------------
+  preview:
+    name: Deploy Preview
+
+    if: >
+      github.event_name == 'pull_request' &&
+      github.event.action != 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+
+    runs-on: ubuntu-latest
+
+    concurrency:
+      group: preview-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      VITE_APP_NAME: ${{ secrets.VITE_APP_NAME }}
+      VITE_APP_URL: ${{ secrets.VITE_APP_URL }}
+      CORS_ORIGIN: ${{ secrets.CORS_ORIGIN }}
+
+      PRIVATE_KEY_PEM: ${{ secrets.PRIVATE_KEY_PEM }}
+      PUBLIC_KEY_PEM: ${{ secrets.PUBLIC_KEY_PEM }}
+
+      EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install cf CLI
+        run: bun install --global cf@latest
+
+      - name: Read Worker name
+        id: worker
+        shell: bash
+        run: |
+          node <<'NODE' >> "$GITHUB_OUTPUT"
+          const fs = require('node:fs')
+
+          const config = fs.readFileSync('cloudflare.config.ts', 'utf8')
+
+          const match = config.match(
+            /worker\s*:\s*\{\s*name\s*:\s*['"]([^'"]+)['"]/
+          )
+
+          if (!match) {
+            throw new Error(
+              'Cannot find worker.name in cloudflare.config.ts'
+            )
+          }
+
+          console.log(`name=${match[1]}`)
+          NODE
+
+      - name: Deploy Preview
+        id: deploy
+        shell: bash
+        env:
+          WORKER_NAME: ${{ steps.worker.outputs.name }}
+          PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+
+          OUTPUT_FILE="$(mktemp)"
+
+          cf previews deploy \
+            --preview-name "$PREVIEW_NAME" \
+            2>&1 | tee "$OUTPUT_FILE"
+
+          node - "$OUTPUT_FILE" >> "$GITHUB_OUTPUT" <<'NODE'
+          const fs = require('node:fs')
+
+          const output = fs.readFileSync(process.argv[2], 'utf8')
+
+          const marker = output.search(/"type"\s*:\s*"preview"/)
+
+          if (marker < 0) {
+            throw new Error('Preview deployment JSON not found')
+          }
+
+          const start = output.lastIndexOf('{', marker)
+
+          let depth = 0
+          let inString = false
+          let escaped = false
+          let end = -1
+
+          for (let i = start; i < output.length; i++) {
+            const char = output[i]
+
+            if (inString) {
+              if (escaped) {
+                escaped = false
+              } else if (char === '\\') {
+                escaped = true
+              } else if (char === '"') {
+                inString = false
+              }
+
+              continue
+            }
+
+            if (char === '"') {
+              inString = true
+            } else if (char === '{') {
+              depth++
+            } else if (char === '}') {
+              depth--
+
+              if (depth === 0) {
+                end = i
+                break
+              }
+            }
+          }
+
+          if (end < 0) {
+            throw new Error('Cannot parse Preview deployment JSON')
+          }
+
+          const result = JSON.parse(output.slice(start, end + 1))
+          const url = result.preview_urls?.[0]
+
+          if (!url) {
+            throw new Error('Preview URL not found in deployment output')
+          }
+
+          console.log(`url=${url}`)
+          NODE
+
+          rm -f "$OUTPUT_FILE"
+
+      - name: Create or update Preview comment
+        uses: actions/github-script@v9
+        env:
+          PREVIEW_URL: ${{ steps.deploy.outputs.url }}
+          PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
+        with:
+          script: |
+            const marker = '<!-- cloudflare-preview -->'
+
+            const body = [
+              marker,
+              '### Cloudflare Preview',
+              '',
+              `**Status:** Deployed`,
+              `**Preview:** ${process.env.PREVIEW_URL}`,
+              `**Name:** \`${process.env.PREVIEW_NAME}\``,
+              '',
+              '_This comment is automatically updated by GitHub Actions._'
+            ].join('\n')
+
+            const comments = await github.paginate(
+              github.rest.issues.listComments,
+              {
+                ...context.repo,
+                issue_number: context.issue.number
+              }
+            )
+
+            const existing = comments.find(comment =>
+              comment.user?.type === 'Bot' &&
+              comment.body?.includes(marker)
+            )
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                ...context.repo,
+                comment_id: existing.id,
+                body
+              })
+            } else {
+              await github.rest.issues.createComment({
+                ...context.repo,
+                issue_number: context.issue.number,
+                body
+              })
+            }
+
+  # --------------------------------------------------
+  # Delete Preview when PR is closed
+  # --------------------------------------------------
+  cleanup-preview:
+    name: Delete Preview
+
+    if: >
+      github.event_name == 'pull_request' &&
+      github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+
+    runs-on: ubuntu-latest
+
+    concurrency:
+      group: preview-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install cf CLI
+        run: bun install --global cf@latest
+
+      - name: Read Worker name
+        id: worker
+        shell: bash
+        run: |
+          node <<'NODE' >> "$GITHUB_OUTPUT"
+          const fs = require('node:fs')
+
+          const config = fs.readFileSync('cloudflare.config.ts', 'utf8')
+
+          const match = config.match(
+            /worker\s*:\s*\{\s*name\s*:\s*['"]([^'"]+)['"]/
+          )
+
+          if (!match) {
+            throw new Error(
+              'Cannot find worker.name in cloudflare.config.ts'
+            )
+          }
+
+          console.log(`name=${match[1]}`)
+          NODE
+
+      - name: Delete Preview
+        id: cleanup
+        continue-on-error: true
+        env:
+          WORKER_NAME: ${{ steps.worker.outputs.name }}
+          PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
+        run: |
+          cf previews delete "$PREVIEW_NAME" \
+            --worker "$WORKER_NAME" \
+            --force
+
+      - name: Update Preview comment
+        if: always()
+        uses: actions/github-script@v9
+        env:
+          CLEANUP_OUTCOME: ${{ steps.cleanup.outcome }}
+          PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
+        with:
+          script: |
+            const marker = '<!-- cloudflare-preview -->'
+            const success = process.env.CLEANUP_OUTCOME === 'success'
+
+            const body = [
+              marker,
+              '### Cloudflare Preview',
+              '',
+              `**Status:** ${success ? 'Destroyed' : 'Cleanup failed'}`,
+              `**Name:** \`${process.env.PREVIEW_NAME}\``,
+              '',
+              success
+                ? '_Preview environment has been deleted._'
+                : '_Please check the GitHub Actions logs._'
+            ].join('\n')
+
+            const comments = await github.paginate(
+              github.rest.issues.listComments,
+              {
+                ...context.repo,
+                issue_number: context.issue.number
+              }
+            )
+
+            const existing = comments.find(comment =>
+              comment.user?.type === 'Bot' &&
+              comment.body?.includes(marker)
+            )
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                ...context.repo,
+                comment_id: existing.id,
+                body
+              })
+            } else {
+              await github.rest.issues.createComment({
+                ...context.repo,
+                issue_number: context.issue.number,
+                body
+              })
+            }
+
+      - name: Fail if cleanup failed
+        if: steps.cleanup.outcome == 'failure'
+        run: exit 1
+
+  # --------------------------------------------------
+  # Production deployment
+  # --------------------------------------------------
+  production:
+    name: Deploy Production
+
+    if: >
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main'
+
+    runs-on: ubuntu-latest
+
+    concurrency:
+      group: production
+      cancel-in-progress: false
+
+    permissions:
+      contents: read
+      deployments: write
+
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      VITE_APP_NAME: ${{ secrets.VITE_APP_NAME }}
+      VITE_APP_URL: ${{ secrets.VITE_APP_URL }}
+      CORS_ORIGIN: ${{ secrets.CORS_ORIGIN }}
+
+      PRIVATE_KEY_PEM: ${{ secrets.PRIVATE_KEY_PEM }}
+      PUBLIC_KEY_PEM: ${{ secrets.PUBLIC_KEY_PEM }}
+
+      EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install cf CLI
+        run: bun install --global cf@latest
+
+      - name: Read Worker name
+        id: worker
+        shell: bash
+        run: |
+          node <<'NODE' >> "$GITHUB_OUTPUT"
+          const fs = require('node:fs')
+
+          const config = fs.readFileSync('cloudflare.config.ts', 'utf8')
+
+          const match = config.match(
+            /worker\s*:\s*\{\s*name\s*:\s*['"]([^'"]+)['"]/
+          )
+
+          if (!match) {
+            throw new Error(
+              'Cannot find worker.name in cloudflare.config.ts'
+            )
+          }
+
+          console.log(`name=${match[1]}`)
+          NODE
+
+      - name: Create GitHub Deployment
+        id: github_deployment
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const deployment = await github.rest.repos.createDeployment({
+              ...context.repo,
+              ref: context.sha,
+              auto_merge: false,
+              required_contexts: [],
+              environment: 'production',
+              description: 'Deploying production',
+              transient_environment: false,
+              production_environment: true
+            })
+
+            core.setOutput(
+              'deployment_id',
+              String(deployment.data.id)
+            )
+
+            await github.rest.repos.createDeploymentStatus({
+              ...context.repo,
+              deployment_id: deployment.data.id,
+              state: 'in_progress',
+              description: 'Production deployment in progress'
+            })
+
+      - name: Deploy production
+        id: deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          OUTPUT_FILE="$(mktemp)"
+
+          cf deploy 2>&1 | tee "$OUTPUT_FILE"
+
+          node - "$OUTPUT_FILE" >> "$GITHUB_OUTPUT" <<'NODE'
+          const fs = require('node:fs')
+
+          const output = fs.readFileSync(process.argv[2], 'utf8')
+
+          const match = output.match(
+            /Deployed .* triggers[^\n]*\n\s*(https:\/\/[^\s]+)/ 
+          )
+
+          if (!match) {
+            throw new Error(
+              'Cannot extract production URL from cf deploy output'
+            )
+          }
+
+          console.log(`url=${match[1]}`)
+          NODE
+
+          rm -f "$OUTPUT_FILE"
+
+      - name: Upload production secrets
+        id: secrets
+        env:
+          WORKER_NAME: ${{ steps.worker.outputs.name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          put_secret() {
+            local name="$1"
+            local value="$2"
+
+            if [ -z "$value" ]; then
+              echo "Missing secret: $name"
+              return 1
+            fi
+
+            printf '%s' "$value" |
+              cf workers secrets update "$name" \
+                --worker "$WORKER_NAME" \
+                --type secret_text
+          }
+
+          put_secret VITE_APP_NAME "$VITE_APP_NAME"
+          put_secret VITE_APP_URL "$VITE_APP_URL"
+          put_secret CORS_ORIGIN "$CORS_ORIGIN"
+
+          put_secret PRIVATE_KEY_PEM "$PRIVATE_KEY_PEM"
+          put_secret PUBLIC_KEY_PEM "$PUBLIC_KEY_PEM"
+
+          put_secret EMAIL_FROM "$EMAIL_FROM"
+          put_secret RESEND_API_KEY "$RESEND_API_KEY"
+
+      - name: Update GitHub Deployment status
+        if: always() && steps.github_deployment.outputs.deployment_id != ''
+        uses: actions/github-script@v9
+        env:
+          DEPLOYMENT_ID: ${{ steps.github_deployment.outputs.deployment_id }}
+          PRODUCTION_URL: ${{ steps.deploy.outputs.url }}
+          JOB_STATUS: ${{ job.status }}
+        with:
+          script: |
+            const success =
+              process.env.JOB_STATUS === 'success' &&
+              Boolean(process.env.PRODUCTION_URL)
+
+            await github.rest.repos.createDeploymentStatus({
+              ...context.repo,
+              deployment_id: Number(process.env.DEPLOYMENT_ID),
+              state: success ? 'success' : 'failure',
+              environment_url: process.env.PRODUCTION_URL || undefined,
+              log_url:
+                `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+              description: success
+                ? 'Production deployment successful'
+                : 'Production deployment failed'
+            })
