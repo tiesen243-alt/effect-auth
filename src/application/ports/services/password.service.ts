@@ -1,14 +1,15 @@
 import type { Effect } from 'effect/Effect'
+import type { Redacted } from 'effect/Redacted'
 
 import * as Context from 'effect/Context'
 
 export class PasswordService extends Context.Service<
   PasswordService,
   {
-    readonly hash: (password: string) => Effect<string>
+    readonly hash: (password: Redacted) => Effect<string>
 
     readonly verify: (
-      password: string,
+      password: Redacted,
       hashedPassword: string
     ) => Effect<boolean>
   }

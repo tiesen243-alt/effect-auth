@@ -3,6 +3,7 @@ import * as SecureRandom from 'effect/crypto/SecureRandom'
 import * as Effect from 'effect/Effect'
 import * as Hex from 'effect/encoding/Hex'
 import * as Layer from 'effect/Layer'
+import * as Redacted from 'effect/Redacted'
 import { scrypt } from 'node:crypto'
 
 import { PasswordService } from '@/application/ports/services/password.service'
@@ -47,14 +48,19 @@ export const ScryptPasswordService = ({
       })
 
       return {
-        hash: Effect.fn(function* (password: string) {
+        hash: Effect.fn(function* (_password) {
+          const password = Redacted.value(_password)
+
           const salt = Hex.encode(
             yield* secureRandom.randomBytes(16).pipe(Effect.orDie)
           )
           const key = yield* generateKey(password.normalize('NFKC'), salt)
           return `${salt}:${Hex.encode(key)}`
         }),
-        verify: Effect.fn(function* (password: string, hashedPassword: string) {
+
+        verify: Effect.fn(function* (_password, hashedPassword) {
+          const password = Redacted.value(_password)
+
           const parts = hashedPassword.split(':')
           if (parts.length !== 2) return false
 
