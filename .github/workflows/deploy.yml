@@ -88,10 +88,18 @@ jobs:
             ]
 
             const lines = keys.map((key) => {
-              const value = process.env[key]
+              let value = process.env[key]
 
               if (!value) {
                 throw new Error(`Missing secret: ${key}`)
+              }
+
+              // Normalize PEM newlines
+              if (key.endsWith("_PEM")) {
+                value = value
+                  .replace(/\\n/g, "\n")
+                  .replace(/\r\n/g, "\n")
+                  .trim()
               }
 
               return `${key}=${JSON.stringify(value)}`
@@ -395,10 +403,18 @@ jobs:
             ]
 
             const lines = keys.map((key) => {
-              const value = process.env[key]
+              let value = process.env[key]
 
               if (!value) {
                 throw new Error(`Missing secret: ${key}`)
+              }
+
+              // Normalize PEM newlines
+              if (key.endsWith("_PEM")) {
+                value = value
+                  .replace(/\\n/g, "\n")
+                  .replace(/\r\n/g, "\n")
+                  .trim()
               }
 
               return `${key}=${JSON.stringify(value)}`
