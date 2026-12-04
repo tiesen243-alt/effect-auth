@@ -275,6 +275,9 @@ const AppNoDeps = Html.component({
                 DashboardIndexPage(h, {
                   key: AppRoute.printPath(r),
                   props: { session },
+                  onEmit: {
+                    LoggedOut: () => AppMessage.Unauthenticated(),
+                  },
                 }),
             })
           ),
