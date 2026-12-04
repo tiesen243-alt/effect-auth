@@ -40,17 +40,14 @@ function Typography<Msg, R = never>(
   {
     variant = 'p',
     className = '',
-    as,
     ...options
   }: {
     readonly element?: TypographyElement<Msg, R> | undefined
     readonly className?: string
-    readonly as?: keyof Html.H<Msg>
   } & VariantProps<typeof typographyVariants> = {}
 ): TypographyElement<Msg, R> {
   let element = h[variant ?? 'p'] as TypographyElement<Msg, R>
-  if (as) element = h[as] as TypographyElement<Msg, R>
-  else if (options.element) ({ element } = options)
+  if (options.element) ({ element } = options)
 
   return element
     .forward((node) =>

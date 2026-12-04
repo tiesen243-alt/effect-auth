@@ -2,13 +2,13 @@ import type * as Html from 'effect/ui/html/Html'
 
 import { cn } from 'cn'
 
-import type { PublicRoute } from '@/presentation/views/routes'
+import type { GuestRoute, PublicRoute } from '@/presentation/views/routes'
 
 import { Typography } from '@/presentation/views/components/ui/typography'
 
 export const PublicLayout = <M>(
   h: Html.H<M>,
-  _options: { readonly route: PublicRoute }
+  _options: { readonly route: GuestRoute | PublicRoute }
 ) =>
   h.div
     .class(cn('w-full max-w-2xl rounded-md p-4 md:border md:bg-card'))

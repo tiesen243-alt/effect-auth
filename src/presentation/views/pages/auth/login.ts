@@ -249,12 +249,21 @@ const LoginFormNoDeps = Html.component({
           FieldDescription(h).children(
             'Fill in your credentials to access your account!'
           ),
+
           FieldGroup(h).children(
             emailField(),
             passwordField(),
             Button(h, {
               props: { type: 'submit', disabled: model.submitting },
             }).children(model.submitting ? 'Logging in…' : 'Login')
+          ),
+
+          FieldDescription(h).children(
+            'Dont have an account? ',
+            h.a
+              .attr('href', AppRoute.Register.href())
+              .attr('tabIndex', '-1')
+              .children('Register here')
           )
         )
       )

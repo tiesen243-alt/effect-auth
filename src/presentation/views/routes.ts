@@ -2,13 +2,15 @@ import * as Schema from 'effect/Schema'
 import * as Route from 'effect/ui/Route'
 
 export const AppRoute = Route.union({
+  // Guest routes
   Index: Route.make('/'),
-
-  // Public routes
-  Login: Route.make('/auth/login'),
   Verify: Route.make('/auth/verify', {
     search: { token: Schema.String },
   }),
+
+  // Public routes
+  Login: Route.make('/auth/login'),
+  Register: Route.make('/auth/register'),
   ForgotPassword: Route.make('/auth/forgot-password'),
   ResetPassword: Route.make('/auth/reset-password', {
     search: { token: Schema.String },
@@ -20,10 +22,12 @@ export const AppRoute = Route.union({
 })
 export type AppRoute = typeof AppRoute.Type
 
+export const GuestRoute = AppRoute.subset(['Index', 'Verify'])
+export type GuestRoute = typeof GuestRoute.Type
+
 export const PublicRoute = AppRoute.subset([
-  'Index',
   'Login',
-  'Verify',
+  'Register',
   'ForgotPassword',
   'ResetPassword',
 ])

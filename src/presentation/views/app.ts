@@ -19,9 +19,11 @@ import { Icon } from '@/presentation/views/components/ui/icon'
 import globalsCss from '@/presentation/views/globals.css?url'
 import { IndexPage } from '@/presentation/views/pages/_index'
 import { LoginForm } from '@/presentation/views/pages/auth/login'
+import { RegisterForm } from '@/presentation/views/pages/auth/register'
 import { VerifyForm } from '@/presentation/views/pages/auth/verify'
 import {
   AppRoute,
+  GuestRoute,
   PrivateRoute,
   PublicRoute,
 } from '@/presentation/views/routes'
@@ -36,6 +38,7 @@ const AppProps = Schema.Struct({
 
 const AppModel = UiSchema.TaggedEnum({
   Loading: { route: AppRoute },
+  Guest: { route: GuestRoute },
   LoggedOut: { route: PublicRoute },
   LoggedIn: {
     route: PrivateRoute,
@@ -54,25 +57,29 @@ const AppMessage = UiSchema.TaggedEnum({
 // The route guard
 // ---------------------------------------------------------------------------
 
-const isLoggedOutRoute = Schema.is(PublicRoute)
-const isLoggedInRoute = Schema.is(PrivateRoute)
+const isGuestRoute = Schema.is(GuestRoute)
+const isPublicRoute = Schema.is(PublicRoute)
+const isPrivateRoute = Schema.is(PrivateRoute)
 
 const guard = (
   route: AppRoute,
   session: Option.Option<SessionWithUser['user']>
-): AppModel =>
-  Option.match(session, {
+): AppModel => {
+  if (isGuestRoute(route)) return AppModel.Guest({ route })
+
+  return Option.match(session, {
     onNone: () =>
       AppModel.LoggedOut({
-        route: isLoggedOutRoute(route) ? route : PublicRoute.Login(),
+        route: isPublicRoute(route) ? route : PublicRoute.Login(),
       }),
 
     onSome: (_session) =>
       AppModel.LoggedIn({
-        route: isLoggedInRoute(route) ? route : PrivateRoute.Dashboard(),
+        route: isPrivateRoute(route) ? route : PrivateRoute.Dashboard(),
         session: _session,
       }),
   })
+}
 
 const redirected = (model: AppModel, route: AppRoute) =>
   model.route._tag !== route._tag
@@ -103,7 +110,6 @@ class CheckSession extends Command.Service<CheckSession>()(
           Effect.match({
             onSuccess: ({ data }) =>
               AppMessage.Authenticated({ session: data }),
-
             onFailure: () => AppMessage.Unauthenticated(),
           })
         )
@@ -126,7 +132,9 @@ const AppNoDeps = Html.component({
 
   update: {
     ChangedRoute: ($, { route }) => {
-      if ($.model._tag === 'Loading') return AppModel.Loading({ route })
+      if ($.model._tag === 'Loading') {
+        return AppModel.Loading({ route })
+      }
 
       const session =
         $.model._tag === 'LoggedIn'
@@ -140,20 +148,29 @@ const AppNoDeps = Html.component({
         : next
     },
 
-    Authenticated: ($, { session }) =>
-      $.set(
+    Authenticated: ($, { session }) => {
+      if ($.model._tag === 'Guest') {
+        return AppModel.Guest({ route: $.model.route })
+      }
+
+      return $.set(
         AppModel.LoggedIn({
           route: PrivateRoute.Dashboard(),
           session,
         })
-      ).run(AppNavigation.Dashboard.replace().pipe(Command.asNoop)),
+      ).run(AppNavigation.Dashboard.replace().pipe(Command.asNoop))
+    },
 
-    Unauthenticated: ($) =>
-      $.set(
+    Unauthenticated: ($) => {
+      const { route } = $.model
+      if (isGuestRoute(route)) return AppModel.Guest({ route })
+
+      return $.set(
         AppModel.LoggedOut({
-          route: PublicRoute.Index(),
+          route: PublicRoute.Login(),
         })
-      ).run(AppNavigation.Index.replace().pipe(Command.asNoop)),
+      ).run(AppNavigation.Login.replace().pipe(Command.asNoop))
+    },
   },
 
   subscriptions: ({ model }) => [
@@ -217,14 +234,20 @@ const AppNoDeps = Html.component({
               })
             ),
 
+        Guest: ({ route }) =>
+          GuestRoute.match(route, {
+            Index: (r) =>
+              IndexPage(h, {
+                key: AppRoute.printPath(r),
+              }),
+
+            Verify: (r) =>
+              VerifyForm(h, { key: AppRoute.printPath(r), props: { route } }),
+          }),
+
         LoggedOut: ({ route }) =>
           PublicLayout(h, { route }).children(
             PublicRoute.match(route, {
-              Index: (r) =>
-                IndexPage(h, {
-                  key: AppRoute.printPath(r),
-                }),
-
               Login: (r) =>
                 LoginForm(h, {
                   key: AppRoute.printPath(r),
@@ -234,22 +257,13 @@ const AppNoDeps = Html.component({
                   },
                 }),
 
-              Verify: (r) =>
-                VerifyForm(h, {
-                  key: AppRoute.printPath(r),
-                  props: { route },
-                }),
+              Register: (r) => RegisterForm(h, { key: AppRoute.printPath(r) }),
 
               ForgotPassword: (r) =>
-                LoginForm(h, {
-                  key: AppRoute.printPath(r),
-                }),
+                LoginForm(h, { key: AppRoute.printPath(r) }),
 
               ResetPassword: (r) =>
-                VerifyForm(h, {
-                  key: AppRoute.printPath(r),
-                  props: { route },
-                }),
+                VerifyForm(h, { key: AppRoute.printPath(r), props: { route } }),
             })
           ),
 
