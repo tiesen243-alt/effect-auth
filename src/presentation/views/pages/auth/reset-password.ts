@@ -241,9 +241,7 @@ const ResetPasswordFormNoDeps = Html.component({
   view: (h, model) => {
     const { fields } = validateResetPassword(model.form)
 
-    return PublicLayout(h, {
-      route: model.route as never,
-    }).children(
+    return PublicLayout(h, { route: model.route as never }).children(
       h.form
         .attr('novalidate', '')
         .on('submit', ResetPasswordFormMessage.SubmittedForm())

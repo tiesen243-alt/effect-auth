@@ -336,7 +336,7 @@ const RegisterFormNoDeps = Html.component({
                             }),
                         })
                           .attr('type', 'password')
-                          .attr('placeholder', 'At least 12 characters')
+                          .attr('placeholder', 'Enter your password')
                           .attr('autocomplete', 'new-password')
                       ),
 

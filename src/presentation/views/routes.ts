@@ -7,28 +7,27 @@ export const AppRoute = Route.union({
   Verify: Route.make('/auth/verify', {
     search: { token: Schema.String },
   }),
+  ResetPassword: Route.make('/auth/reset-password', {
+    search: { token: Schema.String },
+  }),
 
   // Public routes
   Login: Route.make('/auth/login'),
   Register: Route.make('/auth/register'),
   ForgotPassword: Route.make('/auth/forgot-password'),
-  ResetPassword: Route.make('/auth/reset-password', {
-    search: { token: Schema.String },
-  }),
 
   // Private routes
   Dashboard: Route.make('/dashboard'),
 })
 export type AppRoute = typeof AppRoute.Type
 
-export const GuestRoute = AppRoute.subset(['Index', 'Verify'])
+export const GuestRoute = AppRoute.subset(['Index', 'Verify', 'ResetPassword'])
 export type GuestRoute = typeof GuestRoute.Type
 
 export const PublicRoute = AppRoute.subset([
   'Login',
   'Register',
   'ForgotPassword',
-  'ResetPassword',
 ])
 export type PublicRoute = typeof PublicRoute.Type
 

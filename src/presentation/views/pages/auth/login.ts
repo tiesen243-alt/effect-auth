@@ -269,7 +269,7 @@ const LoginFormNoDeps = Html.component({
                               value: Redacted.make(e.value),
                             }),
                         })
-                          .attr('placeholder', '********')
+                          .attr('placeholder', 'Enter your password')
                           .attr('type', 'password')
                       ),
                       fields.email._tag === 'Invalid' &&

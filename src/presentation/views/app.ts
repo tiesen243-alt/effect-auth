@@ -245,6 +245,12 @@ const AppNoDeps = Html.component({
                     key: AppRoute.printPath(r),
                     props: { route },
                   }),
+
+                ResetPassword: (r) =>
+                  VerifyForm(h, {
+                    key: AppRoute.printPath(r),
+                    props: { route },
+                  }),
               }),
 
             LoggedOut: ({ route }) =>
@@ -264,12 +270,6 @@ const AppNoDeps = Html.component({
 
                   ForgotPassword: (r) =>
                     ForgotPasswordForm(h, { key: AppRoute.printPath(r) }),
-
-                  ResetPassword: (r) =>
-                    VerifyForm(h, {
-                      key: AppRoute.printPath(r),
-                      props: { route },
-                    }),
                 })
               ),
 
