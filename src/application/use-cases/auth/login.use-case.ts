@@ -1,3 +1,5 @@
+import type { HttpServerRequest } from 'effect/http/HttpServerRequest'
+
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -16,7 +18,11 @@ export class LoginUseCase extends Context.Service<
   {
     readonly execute: (
       input: LoginDto.Input
-    ) => Effect.Effect<LoginDto.Output, InvalidChallengeToken | Unauthorized>
+    ) => Effect.Effect<
+      LoginDto.Output,
+      InvalidChallengeToken | Unauthorized,
+      HttpServerRequest
+    >
   }
 >()('application/use-cases/auth/LoginUseCase', {
   make: Effect.gen(function* () {
