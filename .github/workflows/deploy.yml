@@ -49,8 +49,6 @@ jobs:
 
       - name: Setup deploy tools
         uses: ./.github/actions/setup
-        with:
-          cf-version: 1.0.0-rc.7
 
       - name: Deploy preview
         id: deploy
@@ -64,7 +62,7 @@ jobs:
 
           bun run scripts/setup-env.ts
 
-          cf previews deploy \
+          bun cf previews deploy \
             --preview-name "$PREVIEW_NAME" \
             --secrets-file .env.deploy
 
@@ -105,8 +103,6 @@ jobs:
 
       - name: Setup deploy tools
         uses: ./.github/actions/setup-deploy
-        with:
-          cf-version: 1.0.0-rc.7
 
       - name: Read Worker name
         id: worker
@@ -124,7 +120,7 @@ jobs:
           PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          cf previews delete "$PREVIEW_NAME" \
+          bun cf previews delete "$PREVIEW_NAME" \
             --worker "$WORKER_NAME" \
             --force
 
@@ -174,8 +170,6 @@ jobs:
 
       - name: Setup deploy tools
         uses: ./.github/actions/setup-deploy
-        with:
-          cf-version: 1.0.0-rc.7
 
       - name: Create GitHub Deployment
         id: github_deployment
@@ -193,7 +187,7 @@ jobs:
 
           bun run scripts/setup-env.ts
 
-          cf deploy --secrets-file .env.deploy
+          bun cf deploy --secrets-file .env.deploy
           echo "url=https://${VITE_APP_URL}" >> "$GITHUB_OUTPUT"
 
       - name: Update GitHub Deployment status
