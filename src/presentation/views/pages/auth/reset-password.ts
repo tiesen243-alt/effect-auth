@@ -179,12 +179,11 @@ const ResetPasswordFormNoDeps = Html.component({
   },
 
   update: {
-    UpdatedPassword: ($, { value }) =>
+    UpdatedPassword: ($, { field, value }) =>
       $.model.submitting
         ? $.model
         : $.evolve({
-            form: (form) =>
-              ResetPasswordValidation.change(form, 'password', value),
+            form: (form) => ResetPasswordValidation.change(form, field, value),
           }),
 
     SubmittedForm: ($) => {
