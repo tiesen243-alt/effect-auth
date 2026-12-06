@@ -145,7 +145,11 @@ const VerifyFormNoDeps = Html.component({
     },
 
     SucceededVerify: ($, { message }) =>
-      $.evolve({ submitting: false })
+      $.evolve({
+        submitting: false,
+        form: (form) =>
+          VerifyValidation.change(form, 'challenge', Redacted.make('')),
+      })
         .emit(VerifyFormEvents.VerifiedEmail())
         .send(ToastProvider, {
           _tag: 'RequestedAdd',
@@ -157,14 +161,16 @@ const VerifyFormNoDeps = Html.component({
         }),
 
     FailedVerify: ($, { message }) =>
-      $.evolve({ submitting: false }).send(ToastProvider, {
-        _tag: 'RequestedAdd',
-        toast: {
-          id: 'verify-failed',
-          type: 'error',
-          title: message,
-        },
-      }),
+      $.evolve({ submitting: false })
+        .run(RenderTurnstile.make({ action: 'verify-email' }))
+        .send(ToastProvider, {
+          _tag: 'RequestedAdd',
+          toast: {
+            id: 'verify-failed',
+            type: 'error',
+            title: message,
+          },
+        }),
 
     SucceededTurnstile: ($, { token }) =>
       $.evolve({

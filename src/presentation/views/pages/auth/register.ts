@@ -215,14 +215,21 @@ const RegisterFormNoDeps = Html.component({
         }),
 
     FailedRegister: ($, { message }) =>
-      $.evolve({ submitting: false }).send(ToastProvider, {
-        _tag: 'RequestedAdd',
-        toast: {
-          id: 'register-failed',
-          type: 'error',
-          title: message,
-        },
-      }),
+      $.evolve({
+        submitting: false,
+        form: (form) =>
+          RegisterValidation.change(form, 'challenge', Redacted.make('')),
+      })
+
+        .run(RenderTurnstile.make({ action: 'register' }))
+        .send(ToastProvider, {
+          _tag: 'RequestedAdd',
+          toast: {
+            id: 'register-failed',
+            type: 'error',
+            title: message,
+          },
+        }),
 
     SucceededTurnstile: ($, { token }) =>
       $.evolve({

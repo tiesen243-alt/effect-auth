@@ -199,7 +199,11 @@ const ResetPasswordFormNoDeps = Html.component({
     },
 
     SucceededResetPassword: ($, { message }) =>
-      $.evolve({ submitting: false })
+      $.evolve({
+        submitting: false,
+        form: (form) =>
+          ResetPasswordValidation.change(form, 'challenge', Redacted.make('')),
+      })
         .emit(ResetPasswordFormEvents.ResetPasswordCompleted())
         .send(ToastProvider, {
           _tag: 'RequestedAdd',
@@ -211,14 +215,16 @@ const ResetPasswordFormNoDeps = Html.component({
         }),
 
     FailedResetPassword: ($, { message }) =>
-      $.evolve({ submitting: false }).send(ToastProvider, {
-        _tag: 'RequestedAdd',
-        toast: {
-          id: 'reset-password-failed',
-          type: 'error',
-          title: message,
-        },
-      }),
+      $.evolve({ submitting: false })
+        .run(RenderTurnstile.make({ action: 'reset-password' }))
+        .send(ToastProvider, {
+          _tag: 'RequestedAdd',
+          toast: {
+            id: 'reset-password-failed',
+            type: 'error',
+            title: message,
+          },
+        }),
 
     SucceededTurnstile: ($, { token }) =>
       $.evolve({

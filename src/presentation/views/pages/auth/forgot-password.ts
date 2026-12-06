@@ -171,14 +171,20 @@ const ForgotPasswordFormNoDeps = Html.component({
       }),
 
     FailedForgotPassword: ($, { message }) =>
-      $.evolve({ submitting: false }).send(ToastProvider, {
-        _tag: 'RequestedAdd',
-        toast: {
-          id: 'forgot-password-failed',
-          type: 'error',
-          title: message,
-        },
-      }),
+      $.evolve({
+        submitting: false,
+        form: (form) =>
+          ForgotPasswordValidation.change(form, 'challenge', Redacted.make('')),
+      })
+        .run(RenderTurnstile.make({ action: 'forgot-password' }))
+        .send(ToastProvider, {
+          _tag: 'RequestedAdd',
+          toast: {
+            id: 'forgot-password-failed',
+            type: 'error',
+            title: message,
+          },
+        }),
 
     SucceededTurnstile: ($, { token }) =>
       $.evolve({

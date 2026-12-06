@@ -186,10 +186,16 @@ const LoginFormNoDeps = Html.component({
         }),
 
     FailedLogin: ($, { message }) =>
-      $.evolve({ submitting: false }).send(ToastProvider, {
-        _tag: 'RequestedAdd',
-        toast: { id: 'login-failed', type: 'error', title: message },
-      }),
+      $.evolve({
+        submitting: false,
+        form: (form) =>
+          LoginValidation.change(form, 'challenge', Redacted.make('')),
+      })
+        .run(RenderTurnstile.make({ action: 'login' }))
+        .send(ToastProvider, {
+          _tag: 'RequestedAdd',
+          toast: { id: 'login-failed', type: 'error', title: message },
+        }),
 
     SucceededTurnstile: ($, { token }) =>
       $.evolve({
@@ -274,8 +280,8 @@ const LoginFormNoDeps = Html.component({
                           .attr('placeholder', 'Enter your password')
                           .attr('type', 'password')
                       ),
-                      fields.email._tag === 'Invalid' &&
-                        FieldError(h, field, { errors: fields.email.errors })
+                      fields.password._tag === 'Invalid' &&
+                        FieldError(h, field, { errors: fields.password.errors })
                     ),
                 }),
 
@@ -285,9 +291,12 @@ const LoginFormNoDeps = Html.component({
                   key: 'submit',
                   view: (field) =>
                     FieldRoot(h, field).children(
-                      Button(h, { props: { type: 'submit' } }).children(
-                        model.submitting ? 'Loggin in' : 'Login'
-                      )
+                      Button(h, {
+                        props: {
+                          type: 'submit',
+                          disabled: fields.challenge.empty,
+                        },
+                      }).children(model.submitting ? 'Loggin in' : 'Login')
                     ),
                 })
               ),

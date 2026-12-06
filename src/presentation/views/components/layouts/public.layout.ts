@@ -23,10 +23,8 @@ export const PublicLayout = <M>(
           )
         )
         .children(
-          h.div.children(
-            Typography(h, { variant: 'h1' }).children(
-              import.meta.env.VITE_APP_NAME
-            )
+          Typography(h, { variant: 'h1' }).children(
+            import.meta.env.VITE_APP_NAME
           ),
 
           main,

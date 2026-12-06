@@ -14,6 +14,18 @@ export const TurnstileMessageEnum = {
 }
 
 const TurnstileMessage = UiSchema.TaggedEnum(TurnstileMessageEnum)
+type TurnstileResult = typeof TurnstileMessage.Type
+
+let widgetId: string | undefined
+let renderedContainer: HTMLElement | undefined
+
+let currentResume: ((result: TurnstileResult) => void) | undefined
+
+const complete = (result: TurnstileResult) => {
+  const resume = currentResume
+  currentResume = undefined
+  resume?.(result)
+}
 
 export class RenderTurnstile extends Command.Service<RenderTurnstile>()(
   'shared/RenderTurnstile',
@@ -27,25 +39,60 @@ export class RenderTurnstile extends Command.Service<RenderTurnstile>()(
       if (!ready) return TurnstileMessage.FailedTurnstile()
 
       yield* Effect.promise(() => ready)
-      const container = yield* refs.lookup(TurnstileContainerRef)
-      if (container._tag === 'None') return TurnstileMessage.FailedTurnstile()
 
-      return yield* Effect.callback<typeof TurnstileMessage.Type>((resume) => {
-        const widgetId = window.turnstile?.render(container.value, {
+      const container = yield* refs.lookup(TurnstileContainerRef)
+      if (container._tag === 'None') {
+        return TurnstileMessage.FailedTurnstile()
+      }
+
+      const element = container.value
+      const { turnstile } = window
+
+      if (!turnstile) {
+        return TurnstileMessage.FailedTurnstile()
+      }
+
+      return yield* Effect.callback<TurnstileResult>((resume) => {
+        currentResume = (result) => resume(Effect.succeed(result))
+
+        if (widgetId && renderedContainer === element) {
+          turnstile.reset(widgetId)
+          return Effect.sync(() => {
+            currentResume = undefined
+          })
+        }
+
+        if (widgetId) {
+          turnstile.remove(widgetId)
+          widgetId = undefined
+          renderedContainer = undefined
+        }
+
+        const id = turnstile.render(element, {
           sitekey: `${import.meta.env.VITE_TURNSTILE_SITE_KEY}`,
           action,
-          callback: (token) =>
-            resume(
-              Effect.succeed(TurnstileMessage.SucceededTurnstile({ token }))
-            ),
-          'expired-callback': () =>
-            resume(Effect.succeed(TurnstileMessage.FailedTurnstile())),
-          'error-callback': () =>
-            resume(Effect.succeed(TurnstileMessage.FailedTurnstile())),
+
+          callback: (token) => {
+            complete(TurnstileMessage.SucceededTurnstile({ token }))
+          },
+
+          'expired-callback': () => {
+            complete(TurnstileMessage.FailedTurnstile())
+          },
+
+          'error-callback': () => {
+            complete(TurnstileMessage.FailedTurnstile())
+          },
         })
 
-        if (!widgetId)
-          return resume(Effect.succeed(TurnstileMessage.FailedTurnstile()))
+        if (!id) return complete(TurnstileMessage.FailedTurnstile())
+
+        widgetId = id
+        renderedContainer = element
+
+        return Effect.sync(() => {
+          currentResume = undefined
+        })
       })
     })
   )
