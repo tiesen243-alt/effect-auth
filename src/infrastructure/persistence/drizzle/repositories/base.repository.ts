@@ -70,7 +70,7 @@ export const makeDrizzleRepository = Effect.fn(function* <
         .pipe(Effect.asVoid, Effect.orDie)
     }),
 
-    delete: Effect.fn(function* (entity: TEntity | TEntity[]) {
+    delete: Effect.fn(function* (entity) {
       const items = Array.isArray(entity) ? entity : [entity]
       if (items.length === 0) return
 

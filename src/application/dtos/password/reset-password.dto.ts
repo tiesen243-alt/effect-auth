@@ -4,7 +4,9 @@ import { ApiResponse } from '@/shared/schema'
 
 export class ResetPasswordDto extends ApiResponse<ResetPasswordDto>()(
   'application/dtos/auth/ResetPasswordDto',
-  { message: 'Your password has been reset successfully.' }
+  {
+    message: 'Your password has been reset successfully.',
+  }
 ) {}
 
 export namespace ResetPasswordDto {

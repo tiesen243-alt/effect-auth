@@ -11,9 +11,9 @@ export interface IBaseRepository<TEntity> {
   ) => Effect<TEntity[]>
   readonly count: (where?: IBaseRepository.Criteria<TEntity>) => Effect<number>
 
-  readonly save: (entity: TEntity) => Effect<void>
+  readonly save: (entity: TEntity | TEntity[]) => Effect<void>
 
-  readonly delete: (entity: TEntity) => Effect<void>
+  readonly delete: (entity: TEntity | TEntity[]) => Effect<void>
 }
 
 export namespace IBaseRepository {

@@ -61,3 +61,23 @@ export const ApiResponse =
       },
       { httpApiStatus: status }
     )
+
+export namespace Pagination {
+  export const Input = Schema.Struct({
+    page: Schema.Number.check(Schema.isGreaterThan(0)).pipe(
+      Schema.withConstructorDefault(Effect.succeed(0))
+    ),
+    limit: Schema.Number.check(Schema.isGreaterThan(0)).pipe(
+      Schema.withConstructorDefault(Effect.succeed(10))
+    ),
+  })
+  export type Input = typeof Input.Type
+
+  export const Output = Schema.Struct({
+    page: Schema.Number,
+    pageSize: Schema.Number,
+    total: Schema.Number,
+    totalPage: Schema.Number,
+  })
+  export type Output = typeof Output.Type
+}

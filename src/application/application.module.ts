@@ -10,10 +10,18 @@ import { WhoamiUseCase } from '@/application/use-cases/auth/whoami.use-case'
 import { ChangePasswordUseCase } from '@/application/use-cases/password/change-password.use-case'
 import { ForgotPasswordUseCase } from '@/application/use-cases/password/forgot-password.use-case'
 import { ResetPasswordUseCase } from '@/application/use-cases/password/reset-password.use-case'
+import { GetSessionUseCase } from '@/application/use-cases/session/get-session.use-case'
+import { ListSessionUseCase } from '@/application/use-cases/session/list-session.use-case'
+import { RevokeAllSessionUseCase } from '@/application/use-cases/session/revoke-all-session.use-case'
+import { RevokeSessionUseCase } from '@/application/use-cases/session/revoke-session.use-case'
 
 export class ApplicationModule {
   public static create() {
-    return Layer.mergeAll(this.authUseCases, this.passwordUseCases)
+    return Layer.mergeAll(
+      this.authUseCases,
+      this.passwordUseCases,
+      this.sessionUseCase
+    )
   }
 
   private static get authUseCases() {
@@ -33,6 +41,15 @@ export class ApplicationModule {
       ChangePasswordUseCase.layer,
       ForgotPasswordUseCase.layer,
       ResetPasswordUseCase.layer
+    )
+  }
+
+  private static get sessionUseCase() {
+    return Layer.mergeAll(
+      GetSessionUseCase.layer,
+      ListSessionUseCase.layer,
+      RevokeAllSessionUseCase.layer,
+      RevokeSessionUseCase.layer
     )
   }
 }

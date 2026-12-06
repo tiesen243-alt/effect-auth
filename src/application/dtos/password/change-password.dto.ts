@@ -4,7 +4,9 @@ import { ApiResponse } from '@/shared/schema'
 
 export class ChangePasswordDto extends ApiResponse<ChangePasswordDto>()(
   'application/dtos/auth/ChangePasswordDto',
-  { message: 'Your password has been change successfully.' }
+  {
+    message: 'Your password has been change successfully.',
+  }
 ) {}
 
 export namespace ChangePasswordDto {

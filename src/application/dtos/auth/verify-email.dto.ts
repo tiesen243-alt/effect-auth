@@ -4,7 +4,9 @@ import { ApiResponse } from '@/shared/schema'
 
 export class VerifyEmailDto extends ApiResponse<VerifyEmailDto>()(
   'application/dtos/auth/VerifyEmailDto',
-  { message: 'Email verified successfully' }
+  {
+    message: 'Email verified successfully',
+  }
 ) {}
 
 export namespace VerifyEmailDto {

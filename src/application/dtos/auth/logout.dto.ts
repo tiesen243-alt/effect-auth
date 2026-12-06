@@ -4,7 +4,9 @@ import { ApiResponse } from '@/shared/schema'
 
 export class LogoutDto extends ApiResponse<LogoutDto>()(
   'application/dtos/auth/LogoutDto',
-  { message: 'Logout successful' }
+  {
+    message: 'Logout successful',
+  }
 ) {}
 
 export namespace LogoutDto {
