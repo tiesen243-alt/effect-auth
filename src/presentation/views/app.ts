@@ -23,6 +23,7 @@ import { IndexPage } from '@/presentation/views/pages/_index'
 import { ForgotPasswordForm } from '@/presentation/views/pages/auth/forgot-password'
 import { LoginForm } from '@/presentation/views/pages/auth/login'
 import { RegisterForm } from '@/presentation/views/pages/auth/register'
+import { ResetPasswordForm } from '@/presentation/views/pages/auth/reset-password'
 import { VerifyForm } from '@/presentation/views/pages/auth/verify'
 import { DashboardIndexPage } from '@/presentation/views/pages/dashboard/_index'
 import {
@@ -247,7 +248,7 @@ const AppNoDeps = Html.component({
                   }),
 
                 ResetPassword: (r) =>
-                  VerifyForm(h, {
+                  ResetPasswordForm(h, {
                     key: AppRoute.printPath(r),
                     props: { route },
                   }),

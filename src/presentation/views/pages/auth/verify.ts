@@ -20,7 +20,7 @@ import {
   FieldLegend,
   FieldSet,
 } from '@/presentation/views/components/ui/field'
-import { AppRoute } from '@/presentation/views/routes'
+import { GuestRoute } from '@/presentation/views/routes'
 import {
   RenderTurnstile,
   TurnstileContainerRef,
@@ -106,13 +106,13 @@ const VerifyFormNoDeps = Html.component({
   name: 'presentation/views/pages/auth/VerifyForm',
 
   props: Schema.Struct({
-    route: AppRoute,
+    route: GuestRoute,
   }),
 
   model: Schema.Struct({
     form: VerifyValidation.State,
     submitting: Schema.Boolean,
-    route: AppRoute,
+    route: GuestRoute,
   }),
 
   message: VerifyFormMessage,
@@ -176,7 +176,7 @@ const VerifyFormNoDeps = Html.component({
   },
 
   view: (h, model) =>
-    PublicLayout(h, { route: model.route as never }).children(
+    PublicLayout(h, { route: model.route }).children(
       h.form
         .attr('novalidate', '')
         .on('submit', VerifyFormMessage.SubmittedForm())

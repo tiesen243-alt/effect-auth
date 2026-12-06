@@ -26,7 +26,7 @@ import {
   FieldSet,
 } from '@/presentation/views/components/ui/field'
 import { Input } from '@/presentation/views/components/ui/input'
-import { AppRoute } from '@/presentation/views/routes'
+import { GuestRoute } from '@/presentation/views/routes'
 import {
   RenderTurnstile,
   TurnstileContainerRef,
@@ -150,13 +150,13 @@ const ResetPasswordFormNoDeps = Html.component({
   name: 'presentation/views/pages/auth/ResetPasswordForm',
 
   props: Schema.Struct({
-    route: AppRoute,
+    route: GuestRoute,
   }),
 
   model: Schema.Struct({
     form: ResetPasswordValidation.State,
     submitting: Schema.Boolean,
-    route: AppRoute,
+    route: GuestRoute,
   }),
 
   message: ResetPasswordFormMessage,
@@ -241,7 +241,7 @@ const ResetPasswordFormNoDeps = Html.component({
   view: (h, model) => {
     const { fields } = validateResetPassword(model.form)
 
-    return PublicLayout(h, { route: model.route as never }).children(
+    return PublicLayout(h, { route: model.route }).children(
       h.form
         .attr('novalidate', '')
         .on('submit', ResetPasswordFormMessage.SubmittedForm())
