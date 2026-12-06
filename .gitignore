@@ -27,5 +27,6 @@ logs/
 # misc
 .cache/
 .idea/
+*.bak
 *.tsbuildinfo
 .DS_Store
