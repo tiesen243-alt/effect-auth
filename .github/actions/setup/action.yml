@@ -1,0 +1,12 @@
+name: Setup deploy tools
+description: Set up Bun, install project dependencies, and install the Cloudflare cf CLI.
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v2
+
+    - name: Install project dependencies
+      shell: bash
+      run: bun install --frozen-lockfile
