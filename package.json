@@ -28,7 +28,6 @@
     "cf": "^1.0.0-rc.7",
     "drizzle-kit": "^1.0.0-rc.6",
     "tailwindcss": "^4.3.5",
-    "tsrs": "^7.1.0-rc.1",
     "typescript": "^7.1.0-beta",
     "vite-plus": "^1.9.0"
   },

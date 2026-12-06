@@ -1,4 +1,5 @@
 import type { Effect } from 'effect/Effect'
+import type { HttpServerRequest } from 'effect/http/HttpServerRequest'
 
 import * as Context from 'effect/Context'
 
@@ -20,10 +21,14 @@ export class AuthService extends Context.Service<
 
     readonly createRefreshToken: (
       userId: UserId
-    ) => Effect<{ refreshToken: string; expiresAt: Date }>
+    ) => Effect<
+      { refreshToken: string; expiresAt: Date },
+      never,
+      HttpServerRequest
+    >
 
     readonly verifyRefreshToken: (
       token: string
-    ) => Effect<SessionWithUser, Unauthorized>
+    ) => Effect<SessionWithUser, Unauthorized, HttpServerRequest>
   }
 >()('application/ports/services/AuthService') {}

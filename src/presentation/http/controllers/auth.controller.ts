@@ -1,6 +1,6 @@
 import * as Effect from 'effect/Effect'
-import { HttpServerResponse } from 'effect/http'
 import * as HttpApiBuilder from 'effect/http-api/HttpApiBuilder'
+import * as HttpServerResponse from 'effect/http/HttpServerResponse'
 
 import { LoginDto } from '@/application/dtos/auth/login.dto'
 import { LogoutDto } from '@/application/dtos/auth/logout.dto'

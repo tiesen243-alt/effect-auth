@@ -2,10 +2,12 @@ import { env } from 'cloudflare:workers'
 import * as Signature from 'effect/crypto/Signature'
 import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
+import * as HttpServerRequest from 'effect/http/HttpServerRequest'
 import * as Jwk from 'effect/jose/Jwk'
 import * as Jwt from 'effect/jose/Jwt'
 import * as Layer from 'effect/Layer'
 import * as Redacted from 'effect/Redacted'
+import * as Schema from 'effect/Schema'
 
 import type { SessionId } from '@/domain/entities/session.entity'
 
@@ -83,7 +85,7 @@ export const JwtAuthService = Layer.effect(
       }),
 
       createRefreshToken: Effect.fn(function* (userId) {
-        const id = yield* generateSecureString
+        const id = yield* generateSecureString as Effect.Effect<SessionId>
         const secret = yield* generateSecureString
         const hashedSecret = yield* hashSecret(secret)
 
@@ -91,13 +93,20 @@ export const JwtAuthService = Layer.effect(
         const now = yield* DateTime.now
         const expiresAt = DateTime.add(now, { days: 7 }).pipe(DateTime.toDate)
 
+        const headers = yield* HttpServerRequest.schemaHeaders(
+          Schema.Struct({
+            'cf-connecting-ip': Schema.optional(Schema.String),
+            'user-agent': Schema.optional(Schema.String),
+          })
+        ).pipe(Effect.orDie)
+
         const session = yield* Session.create({
-          id: id as SessionId,
+          id,
           userId,
           token: hashedSecret,
           expiresAt,
-          ipAddress: null,
-          userAgent: null,
+          ipAddress: headers['cf-connecting-ip'] ?? null,
+          userAgent: headers['user-agent'] ?? null,
         })
         yield* sessionRepository.save(session)
 
@@ -119,16 +128,29 @@ export const JwtAuthService = Layer.effect(
         const expiresTime = DateTime.makeUnsafe(session.expiresAt)
         const isExpired = DateTime.isGreaterThanOrEqualTo(now, expiresTime)
 
-        if (!isValid || isExpired) {
+        const headers = yield* HttpServerRequest.schemaHeaders(
+          Schema.Struct({
+            'cf-connecting-ip': Schema.optional(Schema.String),
+            'user-agent': Schema.optional(Schema.String),
+          })
+        ).pipe(Effect.orDie)
+
+        const ipAddress = headers['cf-connecting-ip'] ?? null
+        const userAgent = headers['user-agent'] ?? null
+
+        const isSameIp = ipAddress === session.ipAddress
+        const isSameUserAgent = userAgent === session.userAgent
+
+        if (!isValid || isExpired || !isSameIp || !isSameUserAgent) {
           yield* sessionRepository.delete(session)
           return yield* Effect.fail(new Unauthorized())
         }
 
         const renewThreshold = DateTime.subtract(expiresTime, { days: 1 })
         if (DateTime.isGreaterThanOrEqualTo(now, renewThreshold)) {
-          const extendedExpriesAt = DateTime.add(now, {
-            days: 7,
-          }).pipe(DateTime.toDate)
+          const extendedExpriesAt = DateTime.add(now, { days: 7 }).pipe(
+            DateTime.toDate
+          )
           session = session.update({ expiresAt: extendedExpriesAt })
           yield* sessionRepository.save(session)
         }
