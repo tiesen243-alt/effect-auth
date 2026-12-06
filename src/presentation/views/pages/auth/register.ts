@@ -113,6 +113,10 @@ const RegisterFormMessage = UiSchema.TaggedEnum({
   ...TurnstileMessageEnum,
 })
 
+const RegisterFormEvents = UiSchema.TaggedEnum({
+  RegistedIn: {},
+})
+
 // ---------------------------------------------------------------------------
 // Registration command
 // ---------------------------------------------------------------------------
@@ -156,6 +160,7 @@ const RegisterFormNoDeps = Html.component({
   }),
 
   message: RegisterFormMessage,
+  events: RegisterFormEvents,
 }).make({
   init: ($) =>
     $.set({
@@ -196,16 +201,18 @@ const RegisterFormNoDeps = Html.component({
     },
 
     SucceededRegister: ($, { message }) =>
-      $.evolve({ submitting: false }).send(ToastProvider, {
-        _tag: 'RequestedAdd',
-        toast: {
-          id: 'register-success',
-          type: 'success',
-          title: message,
-          description:
-            'Please check your email and click the verification link to activate your account.',
-        },
-      }),
+      $.evolve({ submitting: false })
+        .emit(RegisterFormEvents.RegistedIn())
+        .send(ToastProvider, {
+          _tag: 'RequestedAdd',
+          toast: {
+            id: 'register-success',
+            type: 'success',
+            title: message,
+            description:
+              'Please check your email and click the verification link to activate your account.',
+          },
+        }),
 
     FailedRegister: ($, { message }) =>
       $.evolve({ submitting: false }).send(ToastProvider, {
@@ -268,7 +275,7 @@ const RegisterFormNoDeps = Html.component({
                             }),
                         })
                           .attr('type', 'text')
-                          .attr('placeholder', 'your-username')
+                          .attr('placeholder', 'Enter your username')
                           .attr('autocomplete', 'username')
                       ),
 

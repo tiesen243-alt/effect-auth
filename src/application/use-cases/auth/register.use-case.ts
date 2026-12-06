@@ -49,7 +49,7 @@ export class RegisterUseCase extends Context.Service<
         yield* challengeService.verify(challenge, 'register')
 
         const [user] = yield* userRepository.findMany({
-          where: { email: { eq: email }, username },
+          where: { OR: { email, username } },
         })
         if (user) return yield* Effect.fail(new UserAlreadyExits())
 

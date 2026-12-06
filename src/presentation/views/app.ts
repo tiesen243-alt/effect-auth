@@ -8,6 +8,7 @@ import * as Html from 'effect/ui/html/Html'
 import * as HtmlHead from 'effect/ui/html/HtmlHead'
 import * as HtmlServer from 'effect/ui/html/HtmlServer'
 import { ToastProvider } from 'effect/ui/kit/Toast'
+import * as Query from 'effect/ui/Query'
 import * as Router from 'effect/ui/Router'
 import * as UiSchema from 'effect/ui/UiSchema'
 import { Loader2 } from 'lucide'
@@ -122,6 +123,15 @@ class CheckSession extends Command.Service<CheckSession>()(
   )
 }
 
+export class LoadSession extends Query.Service<LoadSession>()(
+  'presentation/views/LoadSession',
+  {
+    success: SessionWithUser.fields.user,
+    staleTime: '5 minutes',
+    tags: [Query.Tag('session')],
+  }
+) {}
+
 // ---------------------------------------------------------------------------
 // The app component
 // ---------------------------------------------------------------------------
@@ -137,9 +147,7 @@ const AppNoDeps = Html.component({
 
   update: {
     ChangedRoute: ($, { route }) => {
-      if ($.model._tag === 'Loading') {
-        return AppModel.Loading({ route })
-      }
+      if ($.model._tag === 'Loading') return AppModel.Loading({ route })
 
       const session =
         $.model._tag === 'LoggedIn'
@@ -154,25 +162,31 @@ const AppNoDeps = Html.component({
     },
 
     Authenticated: ($, { session }) => {
-      if ($.model._tag === 'Guest') {
-        return AppModel.Guest({ route: $.model.route })
-      }
+      const { route } = $.model
 
-      return $.set(
-        AppModel.LoggedIn({
-          route: PrivateRoute.Dashboard(),
-          session,
-        })
-      ).run(AppNavigation.Dashboard.replace().pipe(Command.asNoop))
+      if (isGuestRoute(route)) return AppModel.Guest({ route })
+
+      const nextRoute = isPrivateRoute(route) ? route : PrivateRoute.Dashboard()
+      const next = AppModel.LoggedIn({ route: nextRoute, session })
+
+      return nextRoute._tag !== route._tag
+        ? $.set(next).run(
+            AppNavigation.Dashboard.replace().pipe(Command.asNoop)
+          )
+        : next
     },
 
     Unauthenticated: ($) => {
       const { route } = $.model
+
       if (isGuestRoute(route)) return AppModel.Guest({ route })
 
-      return $.set(AppModel.LoggedOut({ route: PublicRoute.Login() })).run(
-        AppNavigation.Login.replace().pipe(Command.asNoop)
-      )
+      const nextRoute = isPublicRoute(route) ? route : PublicRoute.Login()
+      const next = AppModel.LoggedOut({ route: nextRoute })
+
+      return nextRoute._tag !== route._tag
+        ? $.set(next).run(AppNavigation.Login.replace().pipe(Command.asNoop))
+        : next
     },
   },
 
@@ -251,6 +265,10 @@ const AppNoDeps = Html.component({
                   ResetPasswordForm(h, {
                     key: AppRoute.printPath(r),
                     props: { route },
+                    onEmit: {
+                      ResetPasswordCompleted: () =>
+                        AppMessage.ChangedRoute({ route: AppRoute.Login() }),
+                    },
                   }),
               }),
 
@@ -267,7 +285,13 @@ const AppNoDeps = Html.component({
                     }),
 
                   Register: (r) =>
-                    RegisterForm(h, { key: AppRoute.printPath(r) }),
+                    RegisterForm(h, {
+                      key: AppRoute.printPath(r),
+                      onEmit: {
+                        RegistedIn: () =>
+                          AppMessage.ChangedRoute({ route: AppRoute.Login() }),
+                      },
+                    }),
 
                   ForgotPassword: (r) =>
                     ForgotPasswordForm(h, { key: AppRoute.printPath(r) }),

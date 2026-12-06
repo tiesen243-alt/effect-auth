@@ -97,6 +97,10 @@ const LoginFormEvents = UiSchema.TaggedEnum({
   LoggedIn: { session: SessionWithUser.fields.user },
 })
 
+// ---------------------------------------------------------------------------
+// Login command
+// ---------------------------------------------------------------------------
+
 class Login extends Command.Service<Login>()(
   'presentation/views/pages/auth/Login',
   { args: LoginDto.Input, success: LoginFormMessage }
@@ -135,8 +139,6 @@ const LoginFormNoDeps = Html.component({
 
   message: LoginFormMessage,
   events: LoginFormEvents,
-
-  queries: {},
 }).make({
   init: ($) =>
     $.set({
