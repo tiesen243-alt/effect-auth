@@ -332,7 +332,10 @@ const ResetPasswordFormNoDeps = Html.component({
                   h.div.ref(TurnstileContainerRef),
 
                   Button(h, {
-                    props: { type: 'submit' },
+                    props: {
+                      type: 'submit',
+                      disabled: fields.challenge.empty,
+                    },
                   }).children(
                     model.submitting ? 'Resetting...' : 'Reset password'
                   )

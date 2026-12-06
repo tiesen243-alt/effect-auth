@@ -398,6 +398,7 @@ const RegisterFormNoDeps = Html.component({
                       Button(h, {
                         props: {
                           type: 'submit',
+                          disabled: fields.challenge.empty,
                         },
                       }).children(
                         model.submitting

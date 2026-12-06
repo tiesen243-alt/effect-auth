@@ -181,8 +181,10 @@ const VerifyFormNoDeps = Html.component({
     FailedTurnstile: ($) => $.model,
   },
 
-  view: (h, model) =>
-    PublicLayout(h, { route: model.route }).children(
+  view: (h, model) => {
+    const { fields } = validateVerify(model.form)
+
+    return PublicLayout(h, { route: model.route }).children(
       h.form
         .attr('novalidate', '')
         .on('submit', VerifyFormMessage.SubmittedForm())
@@ -204,13 +206,17 @@ const VerifyFormNoDeps = Html.component({
 
                 FieldGroup(h).children(
                   Button(h, {
-                    props: { type: 'submit' },
+                    props: {
+                      type: 'submit',
+                      disabled: fields.challenge.empty,
+                    },
                   }).children(model.submitting ? 'Verifying...' : 'Verify')
                 )
               ),
           })
         )
-    ),
+    )
+  },
 })
 
 export const VerifyForm = Component.provide(VerifyFormNoDeps, [
