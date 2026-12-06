@@ -59,10 +59,6 @@ const ResetPasswordValidation = Validation.make(
       value: Schema.Redacted(Schema.String),
       required: 'Confirm your password',
       rules: [
-        Validation.Rule.fromSchema(
-          ResetPasswordDto.Input.fields.password,
-          'Password not strong enough'
-        ),
         [
           (confirm, values) => Equal.equals(confirm, values.password),
           'Passwords must match',
@@ -306,7 +302,7 @@ const ResetPasswordFormNoDeps = Html.component({
                         field.control(
                           Input(h, {
                             props: {
-                              value: Redacted.value(fields.password.value),
+                              value: Redacted.value(fields.confirm.value),
                             },
 
                             onUpdate: (e) =>

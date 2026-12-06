@@ -70,10 +70,6 @@ const RegisterValidation = Validation.make(
       value: Schema.Redacted(Schema.String),
       required: 'Confirm your password',
       rules: [
-        Validation.Rule.fromSchema(
-          RegisterDto.Input.fields.password,
-          'Password not strong enough'
-        ),
         [
           (confirm, values) => Equal.equals(confirm, values.password),
           'Passwords must match',
