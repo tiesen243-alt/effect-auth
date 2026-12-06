@@ -1,6 +1,6 @@
-import { Redacted } from 'effect'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
+import * as Redacted from 'effect/Redacted'
 import * as Schema from 'effect/Schema'
 import * as Command from 'effect/ui/Command'
 import * as Component from 'effect/ui/Component'
@@ -11,7 +11,7 @@ import { ToastProvider } from 'effect/ui/kit/Toast'
 import * as UiSchema from 'effect/ui/UiSchema'
 import * as Validation from 'effect/ui/Validation'
 
-import { ForgotPasswordDto } from '@/application/dtos/passowrd/forgot-password.dto'
+import { ForgotPasswordDto } from '@/application/dtos/password/forgot-password.dto'
 import { ApiClient } from '@/presentation/api/index.client'
 import { Button } from '@/presentation/views/components/ui/button'
 import {
@@ -25,7 +25,11 @@ import {
 } from '@/presentation/views/components/ui/field'
 import { Input } from '@/presentation/views/components/ui/input'
 import { AppRoute } from '@/presentation/views/routes'
-import { RenderTurnstile, TurnstileSubscription } from '@/shared/turnstile'
+import {
+  RenderTurnstile,
+  TurnstileContainerRef,
+  TurnstileMessageEnum,
+} from '@/shared/turnstile'
 
 // ---------------------------------------------------------------------------
 // Validation
@@ -56,13 +60,7 @@ const ForgotPasswordValidation = Validation.make(
 
 const ForgotPasswordFormMessage = UiSchema.TaggedEnum({
   UpdatedEmail: {
-    name: Schema.Literal('email'),
     value: Schema.String,
-  },
-
-  UpdatedChallenge: {
-    name: Schema.Literal('challenge'),
-    value: Schema.Redacted(Schema.String),
   },
 
   SubmittedForm: {},
@@ -74,6 +72,8 @@ const ForgotPasswordFormMessage = UiSchema.TaggedEnum({
   FailedForgotPassword: {
     message: Schema.String,
   },
+
+  ...TurnstileMessageEnum,
 })
 
 // ---------------------------------------------------------------------------
@@ -139,33 +139,23 @@ const ForgotPasswordFormNoDeps = Html.component({
     }).run(RenderTurnstile.make({ action: 'forgot-password' })),
 
   update: {
-    UpdatedEmail: ($, { name, value }) =>
+    UpdatedEmail: ($, { value }) =>
       $.model.submitting
         ? $.model
         : $.evolve({
-            form: (form) => ForgotPasswordValidation.change(form, name, value),
-          }),
-
-    UpdatedChallenge: ($, { name, value }) =>
-      $.model.submitting
-        ? $.model
-        : $.evolve({
-            form: (form) => ForgotPasswordValidation.change(form, name, value),
+            form: (form) =>
+              ForgotPasswordValidation.change(form, 'email', value),
           }),
 
     SubmittedForm: ($) => {
       const form = ForgotPasswordValidation.submit($.model.form)
-
       return Option.match(validateForgotPassword(form).value, {
         onNone: () => $.evolve({ form }),
-
         onSome: (values) =>
           $.model.submitting
             ? $.model
             : $.set({ form, submitting: true }).run(
-                ForgotPassword.make({
-                  email: values.email,
-                })
+                ForgotPassword.make(values)
               ),
       })
     },
@@ -189,22 +179,19 @@ const ForgotPasswordFormNoDeps = Html.component({
           title: message,
         },
       }),
-  },
 
-  subscriptions: () => [
-    TurnstileSubscription({
-      onSuccess: (token) =>
-        ForgotPasswordFormMessage.UpdatedChallenge({
-          name: 'challenge',
-          value: Redacted.make(token),
-        }),
-      onError: () =>
-        ForgotPasswordFormMessage.UpdatedChallenge({
-          name: 'challenge',
-          value: Redacted.make(''),
-        }),
-    }),
-  ],
+    SucceededTurnstile: ($, { token }) =>
+      $.evolve({
+        form: (form) =>
+          ForgotPasswordValidation.change(
+            form,
+            'challenge',
+            Redacted.make(token)
+          ),
+      }),
+
+    FailedTurnstile: ($) => $.model,
+  },
 
   view: (h, model) => {
     const { fields } = validateForgotPassword(model.form)
@@ -239,13 +226,10 @@ const ForgotPasswordFormNoDeps = Html.component({
 
                       field.control(
                         Input(h, {
-                          props: {
-                            value: fields.email.value,
-                          },
+                          props: { value: fields.email.value },
 
                           onUpdate: (e) =>
                             ForgotPasswordFormMessage.UpdatedEmail({
-                              name: 'email',
                               value: e.value,
                             }),
                         })
@@ -261,7 +245,7 @@ const ForgotPasswordFormNoDeps = Html.component({
                     ),
                 }),
 
-                h.div.id('turnstile-container'),
+                h.div.ref(TurnstileContainerRef),
 
                 Field(h, {
                   key: 'submit',
@@ -286,9 +270,7 @@ const ForgotPasswordFormNoDeps = Html.component({
                   .children('Back to login')
               )
             ),
-        }),
-
-        h.el('scrip')
+        })
       )
   },
 })

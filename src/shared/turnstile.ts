@@ -1,13 +1,68 @@
-import { Effect } from 'effect'
+import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
 import * as Command from 'effect/ui/Command'
-import * as Subscription from 'effect/ui/Subscription'
+import * as Renderer from 'effect/ui/Renderer'
+import * as UiSchema from 'effect/ui/UiSchema'
+
+export const TurnstileContainerRef = Renderer.ref<HTMLDivElement>(
+  'turnstile-container'
+)
+
+export const TurnstileMessageEnum = {
+  SucceededTurnstile: { token: Schema.String },
+  FailedTurnstile: {},
+}
+
+const TurnstileMessage = UiSchema.TaggedEnum(TurnstileMessageEnum)
+
+export class RenderTurnstile extends Command.Service<RenderTurnstile>()(
+  'shared/RenderTurnstile',
+  { args: { action: Schema.String }, success: TurnstileMessage }
+) {
+  public static readonly layer = this.toLayer(
+    Effect.fn(function* ({ action }) {
+      const refs = yield* Renderer.Refs
+
+      const ready = window.turnstileReady
+      if (!ready) return TurnstileMessage.FailedTurnstile()
+
+      yield* Effect.promise(() => ready)
+      const container = yield* refs.lookup(TurnstileContainerRef)
+      if (container._tag === 'None') return TurnstileMessage.FailedTurnstile()
+
+      return yield* Effect.callback<typeof TurnstileMessage.Type>((resume) => {
+        const widgetId = window.turnstile?.render(container.value, {
+          sitekey: `${import.meta.env.VITE_TURNSTILE_SITE_KEY}`,
+          action,
+          callback: (token) =>
+            resume(
+              Effect.succeed(TurnstileMessage.SucceededTurnstile({ token }))
+            ),
+          'expired-callback': () =>
+            resume(Effect.succeed(TurnstileMessage.FailedTurnstile())),
+          'error-callback': () =>
+            resume(Effect.succeed(TurnstileMessage.FailedTurnstile())),
+        })
+
+        if (!widgetId)
+          return resume(Effect.succeed(TurnstileMessage.FailedTurnstile()))
+      })
+    })
+  )
+}
+
+export const loadTurnstile = () => {
+  if (typeof window === 'undefined') return
+  if (window.turnstileReady !== undefined) return
+
+  // oxlint-disable-next-line promise/avoid-new
+  window.turnstileReady = new Promise((resolve) => {
+    window.onTurnstileLoad = resolve
+  })
+}
 
 declare global {
   interface Window {
-    onTurnstileSuccess: (token: string) => void
-    onTurnstileExpired: () => void
-
     onTurnstileLoad: () => void
     turnstileReady?: Promise<void>
 
@@ -26,65 +81,4 @@ declare global {
       reset: (widgetId: string) => void
     }
   }
-}
-
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters typescript/no-unnecessary-type-parameters
-export const TurnstileSubscription = <State, Msg, R = never>(opts: {
-  onSuccess: (token: string) => Msg
-  onError: () => Msg
-}) =>
-  Subscription.direct<State, Msg, R>(
-    'shared/TurnstileSubscription',
-    undefined,
-    undefined as State,
-    (_context, controls) => {
-      const previousSuccess = window.onTurnstileSuccess
-      const previousExpired = window.onTurnstileExpired
-
-      window.onTurnstileSuccess = (token) =>
-        controls.emit(opts.onSuccess(token))
-
-      window.onTurnstileExpired = () => controls.emit(opts.onError())
-
-      return () => {
-        window.onTurnstileSuccess = previousSuccess
-        window.onTurnstileExpired = previousExpired
-      }
-    }
-  )
-
-export class RenderTurnstile extends Command.Service<RenderTurnstile>()(
-  'shared/RenderTurnstile',
-  {
-    args: { action: Schema.String },
-  }
-) {
-  public static readonly layer = this.toLayer(({ action }) =>
-    Effect.gen(function* () {
-      const ready = window.turnstileReady
-      if (!ready) return
-
-      yield* Effect.promise(() => ready)
-
-      const container = document.getElementById('turnstile-container')
-      if (!container || !window.turnstile) return
-
-      window.turnstile.render(container, {
-        sitekey: `${import.meta.env.VITE_TURNSTILE_SITE_KEY}`,
-        action,
-        callback: window.onTurnstileSuccess,
-        'expired-callback': window.onTurnstileExpired,
-      })
-    })
-  )
-}
-
-export const loadTurnstile = () => {
-  if (typeof window === 'undefined') return
-  if (window.turnstileReady !== undefined) return
-
-  // oxlint-disable-next-line promise/avoid-new
-  window.turnstileReady = new Promise((resolve) => {
-    window.onTurnstileLoad = resolve
-  })
 }

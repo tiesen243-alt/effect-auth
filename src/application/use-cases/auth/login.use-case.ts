@@ -28,11 +28,13 @@ export class LoginUseCase extends Context.Service<
 
     return {
       execute: Effect.fn(function* (input) {
-        yield* challengeService.verify(input.challenge, 'login')
+        const { email, password, challenge } = input
+
+        yield* challengeService.verify(challenge, 'login')
 
         const result = yield* accountRepository.findWithUser({
           provider: 'credentials',
-          email: input.email,
+          email,
         })
 
         if (
@@ -45,10 +47,7 @@ export class LoginUseCase extends Context.Service<
             new Unauthorized({ message: 'Invalid credentials' })
           )
 
-        const isValid = yield* passwordService.verify(
-          input.password,
-          result.password
-        )
+        const isValid = yield* passwordService.verify(password, result.password)
         if (!isValid)
           return yield* Effect.fail(
             new Unauthorized({ message: 'Invalid credentials' })

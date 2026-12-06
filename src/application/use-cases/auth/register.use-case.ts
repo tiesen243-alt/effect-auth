@@ -1,10 +1,6 @@
 import { renderEmail } from '@emails/utils'
 import * as Context from 'effect/Context'
-import * as Digest from 'effect/crypto/Digest'
-import * as SecureRandom from 'effect/crypto/SecureRandom'
-import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
-import * as Base64Url from 'effect/encoding/Base64Url'
 import * as Layer from 'effect/Layer'
 
 import type { RegisterDto } from '@/application/dtos/auth/register.dto'
@@ -17,6 +13,7 @@ import { VerificationRepository } from '@/application/ports/repositories/verific
 import { ChallengeService } from '@/application/ports/services/challenge.service'
 import { EmailService } from '@/application/ports/services/email.service'
 import { PasswordService } from '@/application/ports/services/password.service'
+import { VerificationTokenService } from '@/application/ports/services/verification-token.service'
 import { Account } from '@/domain/entities/account.entity'
 import { User } from '@/domain/entities/user.entity'
 import { Verification } from '@/domain/entities/verification.entity'
@@ -43,15 +40,13 @@ export class RegisterUseCase extends Context.Service<
     const challengeService = yield* ChallengeService
     const passwordService = yield* PasswordService
     const emailService = yield* EmailService
-
-    const secureRandom = yield* SecureRandom.SecureRandom
-    const digest = yield* Digest.Digest
+    const verificationTokenService = yield* VerificationTokenService
 
     return {
       execute: Effect.fn(function* (input) {
-        const { email, username } = input
+        const { email, username, password, challenge } = input
 
-        yield* challengeService.verify(input.challenge, 'register')
+        yield* challengeService.verify(challenge, 'register')
 
         const [user] = yield* userRepository.findMany({
           where: { email: { eq: email }, username },
@@ -66,7 +61,7 @@ export class RegisterUseCase extends Context.Service<
           verifiedAt: null,
         })
 
-        const hashedPassword = yield* passwordService.hash(input.password)
+        const hashedPassword = yield* passwordService.hash(password)
         const newAccount = yield* Account.create({
           provider: 'credentials',
           providerId: newUser.id,
@@ -74,16 +69,13 @@ export class RegisterUseCase extends Context.Service<
           password: hashedPassword,
         })
 
-        const tokenRaw = yield* secureRandom.randomBytes(32)
-        const token = yield* digest.digest(Digest.sha256, tokenRaw)
+        const generated = yield* verificationTokenService.generate(5)
 
-        const now = yield* DateTime.now
-        const expiresAt = DateTime.toDate(DateTime.add(now, { minutes: 5 }))
         const verification = yield* Verification.create({
           userId: newUser.id,
           type: 'verify_email',
-          token,
-          expiresAt,
+          token: generated.hash,
+          expiresAt: generated.expiresAt,
         })
 
         yield* Effect.gen(function* () {
@@ -92,9 +84,11 @@ export class RegisterUseCase extends Context.Service<
           yield* verificationRepository.save(verification)
         }).pipe(withTransaction)
 
-        const tokenString = Base64Url.encode(tokenRaw)
         const verifyUrl = new URL('/auth/verify', getBaseUrl())
-        verifyUrl.searchParams.set('token', `${verification.id}.${tokenString}`)
+        verifyUrl.searchParams.set(
+          'token',
+          `${verification.id}.${generated.secret}`
+        )
 
         const emailTemplate = yield* renderEmail({
           template: 'welcome',

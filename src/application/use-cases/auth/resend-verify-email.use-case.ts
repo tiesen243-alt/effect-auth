@@ -1,10 +1,6 @@
 import { renderEmail } from '@emails/utils'
 import * as Context from 'effect/Context'
-import * as Digest from 'effect/crypto/Digest'
-import * as SecureRandom from 'effect/crypto/SecureRandom'
-import * as DateTime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
-import * as Base64Url from 'effect/encoding/Base64Url'
 import * as Layer from 'effect/Layer'
 
 import type { ResendVerifyEmailDto } from '@/application/dtos/auth/resend-verify-email.dto'
@@ -14,6 +10,7 @@ import type { EmailSendError } from '@/domain/errors/email.error'
 import { VerificationRepository } from '@/application/ports/repositories/verification.repository'
 import { ChallengeService } from '@/application/ports/services/challenge.service'
 import { EmailService } from '@/application/ports/services/email.service'
+import { VerificationTokenService } from '@/application/ports/services/verification-token.service'
 import { getBaseUrl } from '@/shared/utils'
 
 export class ResendVerifyEmailUseCase extends Context.Service<
@@ -32,33 +29,32 @@ export class ResendVerifyEmailUseCase extends Context.Service<
 
     const challengeService = yield* ChallengeService
     const emailService = yield* EmailService
-
-    const secureRandom = yield* SecureRandom.SecureRandom
-    const digest = yield* Digest.Digest
+    const verificationTokenService = yield* VerificationTokenService
 
     return {
       execute: Effect.fn(function* (input) {
-        const { email } = input
+        const { email, challenge } = input
 
-        yield* challengeService.verify(input.challenge)
+        yield* challengeService.verify(challenge)
 
         const result = yield* verificationRepository.findByEmail(email)
         if (!result) return null
 
         let { username, verification } = result
 
-        const tokenRaw = yield* secureRandom.randomBytes(32)
-        const token = yield* digest.digest(Digest.sha256, tokenRaw)
+        const generated = yield* verificationTokenService.generate(5)
 
-        const now = yield* DateTime.now
-        const expiresAt = DateTime.toDate(DateTime.add(now, { minutes: 5 }))
-
-        verification = verification.update({ token, expiresAt })
+        verification = verification.update({
+          token: generated.hash,
+          expiresAt: generated.expiresAt,
+        })
         yield* verificationRepository.save(verification)
 
-        const tokenString = Base64Url.encode(tokenRaw)
         const verifyUrl = new URL('/auth/verify', getBaseUrl())
-        verifyUrl.searchParams.set('token', `${verification.id}.${tokenString}`)
+        verifyUrl.searchParams.set(
+          'token',
+          `${verification.id}.${generated.secret}`
+        )
         const emailTemplate = yield* renderEmail({
           template: 'verify',
           data: { username, verifyUrl: verifyUrl.toString() },

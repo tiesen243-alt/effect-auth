@@ -7,10 +7,13 @@ import { RegisterUseCase } from '@/application/use-cases/auth/register.use-case'
 import { ResendVerifyEmailUseCase } from '@/application/use-cases/auth/resend-verify-email.use-case'
 import { VerifyEmailUseCase } from '@/application/use-cases/auth/verify-email.use-case'
 import { WhoamiUseCase } from '@/application/use-cases/auth/whoami.use-case'
+import { ChangePasswordUseCase } from '@/application/use-cases/password/change-password.use-case'
+import { ForgotPasswordUseCase } from '@/application/use-cases/password/forgot-password.use-case'
+import { ResetPasswordUseCase } from '@/application/use-cases/password/reset-password.use-case'
 
 export class ApplicationModule {
   public static create() {
-    return Layer.mergeAll(this.authUseCases)
+    return Layer.mergeAll(this.authUseCases, this.passwordUseCases)
   }
 
   private static get authUseCases() {
@@ -22,6 +25,14 @@ export class ApplicationModule {
       ResendVerifyEmailUseCase.layer,
       VerifyEmailUseCase.layer,
       WhoamiUseCase.layer
+    )
+  }
+
+  private static get passwordUseCases() {
+    return Layer.mergeAll(
+      ChangePasswordUseCase.layer,
+      ForgotPasswordUseCase.layer,
+      ResetPasswordUseCase.layer
     )
   }
 }

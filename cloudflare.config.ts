@@ -16,6 +16,7 @@ export default {
         id: '1ae26301-fb49-478f-b088-55b8b9d72aa7',
         name: 'yuurei-db',
       }),
+      EMAIL: bindings.sendEmail(),
 
       VITE_APP_NAME: bindings.secret(),
       VITE_APP_URL: bindings.secret(),

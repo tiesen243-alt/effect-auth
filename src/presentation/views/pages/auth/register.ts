@@ -26,7 +26,11 @@ import {
 } from '@/presentation/views/components/ui/field'
 import { Input } from '@/presentation/views/components/ui/input'
 import { AppRoute } from '@/presentation/views/routes'
-import { RenderTurnstile, TurnstileSubscription } from '@/shared/turnstile'
+import {
+  RenderTurnstile,
+  TurnstileContainerRef,
+  TurnstileMessageEnum,
+} from '@/shared/turnstile'
 
 // ---------------------------------------------------------------------------
 // Validation
@@ -109,6 +113,8 @@ const RegisterFormMessage = UiSchema.TaggedEnum({
   FailedRegister: {
     message: Schema.String,
   },
+
+  ...TurnstileMessageEnum,
 })
 
 // ---------------------------------------------------------------------------
@@ -154,8 +160,6 @@ const RegisterFormNoDeps = Html.component({
   }),
 
   message: RegisterFormMessage,
-
-  queries: {},
 }).make({
   init: ($) =>
     $.set({
@@ -186,7 +190,6 @@ const RegisterFormNoDeps = Html.component({
 
     SubmittedForm: ($) => {
       const form = RegisterValidation.submit($.model.form)
-
       return Option.match(validateRegister(form).value, {
         onNone: () => $.evolve({ form }),
         onSome: (values) =>
@@ -217,22 +220,15 @@ const RegisterFormNoDeps = Html.component({
           title: message,
         },
       }),
-  },
 
-  subscriptions: () => [
-    TurnstileSubscription({
-      onSuccess: (token) =>
-        RegisterFormMessage.UpdatedSecret({
-          name: 'challenge',
-          value: Redacted.make(token),
-        }),
-      onError: () =>
-        RegisterFormMessage.UpdatedSecret({
-          name: 'challenge',
-          value: Redacted.make(''),
-        }),
-    }),
-  ],
+    SucceededTurnstile: ($, { token }) =>
+      $.evolve({
+        form: (form) =>
+          RegisterValidation.change(form, 'challenge', Redacted.make(token)),
+      }),
+
+    FailedTurnstile: ($) => $.model,
+  },
 
   view: (h, model) => {
     const { fields } = validateRegister(model.form)
@@ -383,7 +379,7 @@ const RegisterFormNoDeps = Html.component({
                     ),
                 }),
 
-                h.div.id('turnstile-container'),
+                h.div.ref(TurnstileContainerRef),
 
                 Field(h, {
                   key: 'submit',

@@ -28,6 +28,7 @@ export const PublicLayout = <M>(
               import.meta.env.VITE_APP_NAME
             )
           ),
+
           main,
 
           h

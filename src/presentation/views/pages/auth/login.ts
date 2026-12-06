@@ -27,7 +27,11 @@ import {
 } from '@/presentation/views/components/ui/field'
 import { Input } from '@/presentation/views/components/ui/input'
 import { AppRoute } from '@/presentation/views/routes'
-import { RenderTurnstile, TurnstileSubscription } from '@/shared/turnstile'
+import {
+  RenderTurnstile,
+  TurnstileContainerRef,
+  TurnstileMessageEnum,
+} from '@/shared/turnstile'
 
 // ---------------------------------------------------------------------------
 // The rules
@@ -85,6 +89,8 @@ const LoginFormMessage = UiSchema.TaggedEnum({
   FailedLogin: {
     message: Schema.String,
   },
+
+  ...TurnstileMessageEnum,
 })
 
 const LoginFormEvents = UiSchema.TaggedEnum({
@@ -93,10 +99,7 @@ const LoginFormEvents = UiSchema.TaggedEnum({
 
 class Login extends Command.Service<Login>()(
   'presentation/views/pages/auth/Login',
-  {
-    args: LoginDto.Input,
-    success: LoginFormMessage,
-  }
+  { args: LoginDto.Input, success: LoginFormMessage }
 ) {
   public static readonly layer = this.toLayer(
     Effect.gen(function* () {
@@ -162,12 +165,13 @@ const LoginFormNoDeps = Html.component({
 
     SubmittedForm: ($) => {
       const form = LoginValidation.submit($.model.form)
+
       return Option.match(validateLogin(form).value, {
         onNone: () => $.evolve({ form }),
-        onSome: (credentials) =>
+        onSome: (values) =>
           $.model.submitting
             ? $.model
-            : $.set({ form, submitting: true }).run(Login.make(credentials)),
+            : $.set({ form, submitting: true }).run(Login.make(values)),
       })
     },
 
@@ -184,22 +188,15 @@ const LoginFormNoDeps = Html.component({
         _tag: 'RequestedAdd',
         toast: { id: 'login-failed', type: 'error', title: message },
       }),
-  },
 
-  subscriptions: () => [
-    TurnstileSubscription({
-      onSuccess: (token) =>
-        LoginFormMessage.UpdatedSecret({
-          name: 'challenge',
-          value: Redacted.make(token),
-        }),
-      onError: () =>
-        LoginFormMessage.UpdatedSecret({
-          name: 'challenge',
-          value: Redacted.make(''),
-        }),
-    }),
-  ],
+    SucceededTurnstile: ($, { token }) =>
+      $.evolve({
+        form: (form) =>
+          LoginValidation.change(form, 'challenge', Redacted.make(token)),
+      }),
+
+    FailedTurnstile: ($) => $.model,
+  },
 
   view: (h, model) => {
     const { fields } = validateLogin(model.form)
@@ -252,7 +249,7 @@ const LoginFormNoDeps = Html.component({
                       FieldContent(h, field, {
                         className: 'flex-row justify-between',
                       }).children(
-                        FieldLabel(h, field).children('Passowrd'),
+                        FieldLabel(h, field).children('Password'),
                         FieldDescription(h, field).children(
                           'Forgot your password? ',
                           h.a
@@ -280,7 +277,7 @@ const LoginFormNoDeps = Html.component({
                     ),
                 }),
 
-                h.div.id('turnstile-container'),
+                h.div.ref(TurnstileContainerRef),
 
                 Field(h, {
                   key: 'submit',

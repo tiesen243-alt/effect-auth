@@ -1,19 +1,15 @@
 import * as Context from 'effect/Context'
-import * as Digest from 'effect/crypto/Digest'
-import * as Datetime from 'effect/DateTime'
 import * as Effect from 'effect/Effect'
-import * as Base64Url from 'effect/encoding/Base64Url'
 import * as Layer from 'effect/Layer'
-import * as Redacted from 'effect/Redacted'
 
 import type { VerifyEmailDto } from '@/application/dtos/auth/verify-email.dto'
+import type { InvalidVerificationToken } from '@/domain/errors/auth.error'
 import type { InvalidChallengeToken } from '@/domain/errors/challenge.error'
 
 import { UserRepository } from '@/application/ports/repositories/user.repository'
 import { VerificationRepository } from '@/application/ports/repositories/verification.repository'
 import { ChallengeService } from '@/application/ports/services/challenge.service'
-import { InvalidVerificationToken } from '@/domain/errors/auth.error'
-import { constantTimeEqual } from '@/shared/crypto'
+import { VerificationTokenService } from '@/application/ports/services/verification-token.service'
 import { withTransaction } from '@/shared/transaction'
 
 export class VerifyEmailUseCase extends Context.Service<
@@ -32,33 +28,18 @@ export class VerifyEmailUseCase extends Context.Service<
     const userRepository = yield* UserRepository
 
     const challengeService = yield* ChallengeService
-
-    const digest = yield* Digest.Digest
+    const verificationTokenService = yield* VerificationTokenService
 
     return {
       execute: Effect.fn(function* (input) {
-        yield* challengeService.verify(input.challenge, 'verify-email')
+        const { token, challenge } = input
 
-        const [id, secret] = Redacted.value(input.token).split('.')
-        if (!id || !secret)
-          return yield* Effect.fail(new InvalidVerificationToken())
+        yield* challengeService.verify(challenge, 'verify-email')
 
-        const tokenRes = Base64Url.decode(secret)
-        if (tokenRes._tag === 'Failure')
-          return yield* Effect.fail(new InvalidVerificationToken())
-
-        const result = yield* verificationRepository.findWithUser(id as never)
-        if (!result) return yield* Effect.fail(new InvalidVerificationToken())
-        const { verification, user } = result
-
-        const now = yield* Datetime.now
-        const expiresAt = Datetime.fromDateUnsafe(verification.expiresAt)
-        if (Datetime.isGreaterThanOrEqualTo(now, expiresAt))
-          return yield* Effect.fail(new InvalidVerificationToken())
-
-        const tokenHash = yield* digest.digest(Digest.sha256, tokenRes.success)
-        const isValid = constantTimeEqual(verification.token, tokenHash)
-        if (!isValid) return yield* Effect.fail(new InvalidVerificationToken())
+        const { user, verification } = yield* verificationTokenService.verify(
+          token,
+          'verify_email'
+        )
 
         const updatedUser = user.update({
           status: 'active',

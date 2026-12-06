@@ -16,7 +16,6 @@ import { RegisterUseCase } from '@/application/use-cases/auth/register.use-case'
 import { ResendVerifyEmailUseCase } from '@/application/use-cases/auth/resend-verify-email.use-case'
 import { VerifyEmailUseCase } from '@/application/use-cases/auth/verify-email.use-case'
 import { WhoamiUseCase } from '@/application/use-cases/auth/whoami.use-case'
-import { NotImplUseCase } from '@/application/use-cases/not-impl.use-case'
 import { Api } from '@/presentation/api'
 import {
   ACCESS_TOKEN_COOKIE,
@@ -111,6 +110,4 @@ export const AuthController = HttpApiBuilder.group(Api, 'auth', (handlers) =>
         (data) => new ResendVerifyEmailDto({ data })
       )
     )
-
-    .handleAll(() => NotImplUseCase.use((s) => s.execute()))
 )

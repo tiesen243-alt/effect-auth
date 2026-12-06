@@ -12,6 +12,7 @@ import * as Validation from 'effect/ui/Validation'
 
 import { VerifyEmailDto } from '@/application/dtos/auth/verify-email.dto'
 import { ApiClient } from '@/presentation/api/index.client'
+import { PublicLayout } from '@/presentation/views/components/layouts/public.layout'
 import { Button } from '@/presentation/views/components/ui/button'
 import {
   FieldDescription,
@@ -20,7 +21,11 @@ import {
   FieldSet,
 } from '@/presentation/views/components/ui/field'
 import { AppRoute } from '@/presentation/views/routes'
-import { RenderTurnstile, TurnstileSubscription } from '@/shared/turnstile'
+import {
+  RenderTurnstile,
+  TurnstileContainerRef,
+  TurnstileMessageEnum,
+} from '@/shared/turnstile'
 
 // ---------------------------------------------------------------------------
 // Validation
@@ -31,7 +36,6 @@ const VerifyValidation = Validation.make(
     token: {
       value: Schema.Redacted(Schema.String),
       required: 'Token is required',
-      rules: [],
     },
     challenge: {
       value: Schema.Redacted(Schema.String),
@@ -46,10 +50,6 @@ const VerifyValidation = Validation.make(
 // ---------------------------------------------------------------------------
 
 const VerifyFormMessage = UiSchema.TaggedEnum({
-  UpdatedChallegen: {
-    value: Schema.Redacted(Schema.String),
-  },
-
   SubmittedForm: {},
 
   SucceededVerify: {
@@ -59,6 +59,8 @@ const VerifyFormMessage = UiSchema.TaggedEnum({
   FailedVerify: {
     message: Schema.String,
   },
+
+  ...TurnstileMessageEnum,
 })
 
 const VerifyFormEvents = UiSchema.TaggedEnum({
@@ -110,12 +112,11 @@ const VerifyFormNoDeps = Html.component({
   model: Schema.Struct({
     form: VerifyValidation.State,
     submitting: Schema.Boolean,
+    route: AppRoute,
   }),
 
   message: VerifyFormMessage,
   events: VerifyFormEvents,
-
-  queries: {},
 }).make({
   init: ($) => {
     const { route } = $.props
@@ -127,27 +128,19 @@ const VerifyFormNoDeps = Html.component({
         challenge: Redacted.make(''),
       }),
       submitting: false,
+      route,
     }).run(RenderTurnstile.make({ action: 'verify-email' }))
   },
 
   update: {
-    UpdatedChallegen: ($, { value }) =>
-      $.model.submitting
-        ? $.model
-        : $.evolve({
-            form: (form) => VerifyValidation.change(form, 'challenge', value),
-          }),
-
     SubmittedForm: ($) => {
       const form = VerifyValidation.submit($.model.form)
-
       return Option.match(validateVerify(form).value, {
         onNone: () => $.evolve({ form }),
-
-        onSome: (payload) =>
+        onSome: (values) =>
           $.model.submitting
             ? $.model
-            : $.set({ form, submitting: true }).run(Verify.make(payload)),
+            : $.evolve({ form, submitting: true }).run(Verify.make(values)),
       })
     },
 
@@ -172,23 +165,21 @@ const VerifyFormNoDeps = Html.component({
           title: message,
         },
       }),
+
+    SucceededTurnstile: ($, { token }) =>
+      $.evolve({
+        form: (form) =>
+          VerifyValidation.change(form, 'challenge', Redacted.make(token)),
+      }),
+
+    FailedTurnstile: ($) => $.model,
   },
 
-  subscriptions: () => [
-    TurnstileSubscription({
-      onSuccess: (token) =>
-        VerifyFormMessage.UpdatedChallegen({ value: Redacted.make(token) }),
-      onError: () =>
-        VerifyFormMessage.UpdatedChallegen({ value: Redacted.make('') }),
-    }),
-  ],
-
   view: (h, model) =>
-    h.main.class('flex flex-1 items-center justify-center').children(
+    PublicLayout(h, { route: model.route as never }).children(
       h.form
         .attr('novalidate', '')
         .on('submit', VerifyFormMessage.SubmittedForm())
-        .class('rounded-md border bg-card p-4')
         .children(
           Fieldset(h, {
             props: {
@@ -203,13 +194,11 @@ const VerifyFormNoDeps = Html.component({
                   'You’re one step away! Verify your email address to complete your account setup.'
                 ),
 
-                h.div.id('turnstile-container'),
+                h.div.ref(TurnstileContainerRef),
 
                 FieldGroup(h).children(
                   Button(h, {
-                    props: {
-                      type: 'submit',
-                    },
+                    props: { type: 'submit' },
                   }).children(model.submitting ? 'Verifying...' : 'Verify')
                 )
               ),

@@ -111,7 +111,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          worker_name="$(bun -e 'import config from "./cloudflare.config"; console.log(config.worker.name)')"
+
+          worker_name="$(grep -Poz "(?s)\bworker\s*:\s*\{.*?\bname\s*:\s*['\"]\K[^'\"]+" cloudflare.config.ts | tr -d '\0')"
+          if [[ -z "$worker_name" ]]; then
+            echo "Cannot read worker.name from cloudflare.config.ts" >&2
+            exit 1
+          fi
+
           echo "name=${worker_name}" >> "$GITHUB_OUTPUT"
 
       - name: Delete preview
