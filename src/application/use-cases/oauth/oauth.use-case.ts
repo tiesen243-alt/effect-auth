@@ -1,5 +1,6 @@
 import type { HttpServerRequest } from 'effect/http/HttpServerRequest'
 
+import { cache } from 'cloudflare:workers'
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -133,6 +134,10 @@ export class OAuthUseCase extends Context.Service<
             userId,
             userRole,
           })
+
+          yield* Effect.tryPromise(() =>
+            cache.purge({ pathPrefixes: ['/api/auth/whoami'] })
+          ).pipe(Effect.orElseSucceed(() => null))
         }
 
         return { refreshToken, accessToken, expiresAt }
