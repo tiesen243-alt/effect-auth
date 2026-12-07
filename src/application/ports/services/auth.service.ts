@@ -13,7 +13,7 @@ export class AuthService extends Context.Service<
     readonly createAccessToken: (input: {
       userId: UserId
       userRole: UserRole
-    }) => Effect<string, Unauthorized>
+    }) => Effect<string>
 
     readonly verifyAccessToken: (
       token: string

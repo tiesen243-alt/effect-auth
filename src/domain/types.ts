@@ -21,3 +21,11 @@ export const SessionWithUser = Schema.Struct({
   expiresAt: Schema.Date,
 })
 export type SessionWithUser = typeof SessionWithUser.Type
+
+export const OAuthAccount = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  email: Schema.String,
+  image: Schema.NullOr(Schema.String),
+})
+export type OAuthAccount = typeof OAuthAccount.Type

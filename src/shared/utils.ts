@@ -5,9 +5,11 @@ import * as Option from 'effect/Option'
 
 export const getBaseUrl = () => {
   if (typeof window !== 'undefined') return window.location.origin
+
+  const protocal = import.meta.env.PROD ? 'https' : 'http'
   if (import.meta.env.VITE_APP_URL)
-    return `https://${import.meta.env.VITE_APP_URL}`
-  return `http://localhost:${process.env.PORT ?? 3000}`
+    return `${protocal}://${import.meta.env.VITE_APP_URL}`
+  return `${protocal}://localhost:${process.env.PORT ?? 3000}`
 }
 
 export const getGravatarUrl = Effect.fn(function* (email: string) {

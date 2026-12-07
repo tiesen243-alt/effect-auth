@@ -4,12 +4,18 @@ const keys = [
   'VITE_APP_NAME',
   'VITE_APP_URL',
   'CORS_ORIGIN',
+
   'PRIVATE_KEY_PEM',
   'PUBLIC_KEY_PEM',
+
   'EMAIL_FROM',
   'RESEND_API_KEY',
+
   'TURNSTILE_SECRET_KEY',
   'VITE_TURNSTILE_SITE_KEY',
+
+  'GOOGLE_CLIENT_ID',
+  'GOOGLE_CLIENT_SECRET',
 ]
 
 const missing = keys.filter((key) => !process.env[key]?.trim())

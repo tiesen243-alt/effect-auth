@@ -30,6 +30,9 @@ export default {
 
       TURNSTILE_SECRET_KEY: bindings.secret(),
       VITE_TURNSTILE_SITE_KEY: bindings.secret(),
+
+      GOOGLE_CLIENT_ID: bindings.secret(),
+      GOOGLE_CLIENT_SECRET: bindings.secret(),
     },
   },
 } satisfies CloudflareConfig

@@ -56,7 +56,7 @@ export const JwtAuthService = Layer.effect(
         ).pipe(
           Effect.provideService(Signature.Signature, signature),
           Effect.map(Redacted.value),
-          Effect.mapError(() => new Unauthorized())
+          Effect.orDie
         )
       }),
 
